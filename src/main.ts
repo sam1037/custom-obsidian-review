@@ -7,6 +7,7 @@ import { ReviewDashboardView, VIEW_TYPE } from "./view";
 import { registerReviewBlock } from "./codeblock";
 import { importFromOldPlugin } from "./importer";
 import { blockAtCursor, headingAtCursor } from "./editorTargets";
+import { markReviewed } from "./markReviewed";
 
 interface Settings {
 	/** Vault path of the review log file. */
@@ -109,6 +110,16 @@ export default class ReviewLaterPlugin extends Plugin {
 					return true;
 				}
 				this.promptReview(file, heading.subpath, heading.label);
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "mark-reviewed",
+			name: "Mark reviewed",
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file || this.store.openReviewsFor(file).length === 0) return false;
+				if (!checking) markReviewed(this, file);
 				return true;
 			},
 		});

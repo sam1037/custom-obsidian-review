@@ -1,6 +1,6 @@
 import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
 import { DailyNote, ImportPlan, planImport } from "./importplan";
-import { NewReview, ReviewEntry, addReview, completeReview, parseReviewLog, snoozeReview } from "./reviewlog";
+import { NewReview, ReviewEntry, addReview, completeReview, openReviewsForNote, parseReviewLog, snoozeReview } from "./reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,
@@ -37,6 +37,14 @@ export class ReviewStore {
 		if (!subpath) return true;
 		const cache = this.app.metadataCache.getFileCache(file);
 		return !!cache && resolveSubpath(cache, subpath) !== null;
+	}
+
+	/** Open reviews of `file` (its own, its blocks' and its headings'), oldest due first. */
+	openReviewsFor(file: TFile): ReviewEntry[] {
+		return openReviewsForNote(
+			this.entries,
+			(linkpath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, this.path)?.path === file.path,
+		);
 	}
 
 	/** Re-read the log file and re-parse it. */
