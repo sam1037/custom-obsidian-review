@@ -1,9 +1,21 @@
-import { App, Modal } from "obsidian";
-import { parseReviewInput, relativeLabel } from "./dates";
+import { App, Modal, moment } from "obsidian";
+import { DateInputResult, parseDateInput } from "./dateInput";
+import { relativeLabel, today } from "./dates";
+
+/** Resolve picker input against today, using the locale's week start. */
+function resolve(value: string): DateInputResult {
+	return parseDateInput(value, today(), { weekStart: moment.localeData().firstDayOfWeek() });
+}
+
+const ERRORS = {
+	empty: "",
+	unrecognised: "Not a valid date or duration",
+	past: "That date is in the past",
+} as const;
 
 const PRESETS = ["1d", "1w", "1m", "3m", "6m", "1y"];
 
-/** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "2027-06-01"). */
+/** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "next friday", "2027-06-01"). */
 export class DurationModal extends Modal {
 	private submitted = false;
 	private whyInput: HTMLInputElement | null = null;
@@ -30,14 +42,14 @@ export class DurationModal extends Modal {
 
 		const input = contentEl.createEl("input", {
 			type: "text",
-			placeholder: "e.g. 45d, 2w, 3m, 2027-06-01",
+			placeholder: "e.g. 45d, next friday, mid march, 2027-06-01",
 			cls: "review-later-input",
 		});
 		const preview = contentEl.createDiv({ cls: "review-later-preview" });
 		const update = () => {
-			const d = parseReviewInput(input.value);
-			preview.setText(input.value.trim() === "" ? "" : d ? `${d} (${relativeLabel(d)})` : "Not a valid date or duration");
-			preview.toggleClass("is-invalid", !!input.value.trim() && !d);
+			const r = resolve(input.value);
+			preview.setText(r.ok ? `${r.date} (${relativeLabel(r.date)})` : ERRORS[r.reason]);
+			preview.toggleClass("is-invalid", !r.ok && r.reason !== "empty");
 		};
 		input.addEventListener("input", update);
 		input.addEventListener("keydown", (e) => {
@@ -69,11 +81,11 @@ export class DurationModal extends Modal {
 	}
 
 	private submit(value: string): void {
-		const date = parseReviewInput(value);
-		if (!date || this.submitted) return;
+		const r = resolve(value);
+		if (!r.ok || this.submitted) return;
 		this.submitted = true;
 		this.close();
-		this.onPick(date, this.whyInput?.value.trim() ?? "");
+		this.onPick(r.date, this.whyInput?.value.trim() ?? "");
 	}
 
 	onClose(): void {
