@@ -70,7 +70,14 @@ describe("import planning", () => {
 	it("an old line repeated in the same note is imported once", () => {
 		const plan = planImport("", [{ date: "2025-05-23", text: "- [ ] Review: [[a]]\n- [ ] Review: [[a]]" }]);
 		expect(plan.newCount).toBe(1);
+		expect(plan.alreadyImported).toBe(0);
 		expect(parseReviewLog(plan.text, allResolve)).toHaveLength(1);
+	});
+
+	it("an old line repeated across a run is counted once, as already imported only if the log had it", () => {
+		const log = `${HEADER}\n- [ ] [[a]] due:: 2025-05-23\n`;
+		const plan = planImport(log, [{ date: "2025-05-23", text: "- [ ] Review: [[a]]\n- [x] Review: [[a]]" }]);
+		expect(plan).toMatchObject({ alreadyImported: 1, newCount: 0 });
 	});
 
 	it("with nothing to import, the log text is unchanged", () => {

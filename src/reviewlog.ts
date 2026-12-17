@@ -223,7 +223,9 @@ const OLD_LINE = /^\s*[-*+] \[([ xX])\] Review: \[\[([^\]]+)\]\]/;
 
 /** Plan importing old reviews from the given daily notes into the review log text. */
 export function planImport(logText: string, notes: DailyNote[]): ImportPlan {
-	const seen = new Set(parseReviewLog(logText, () => true).map((e) => `${e.target}\n${e.due ?? ""}`));
+	const inLog = new Set(parseReviewLog(logText, () => true).map((e) => `${e.target}\n${e.due ?? ""}`));
+	/** Old reviews met earlier in this run; a repeat is skipped and not counted again. */
+	const seen = new Set<string>();
 	const lines: string[] = [];
 	let alreadyImported = 0;
 
@@ -233,11 +235,12 @@ export function planImport(logText: string, notes: DailyNote[]): ImportPlan {
 			const target = m?.[2]?.split("|")[0]?.trim();
 			if (!m || !target) continue;
 			const key = `${target}\n${note.date}`;
-			if (seen.has(key)) {
+			if (seen.has(key)) continue;
+			seen.add(key);
+			if (inLog.has(key)) {
 				alreadyImported++;
 				continue;
 			}
-			seen.add(key);
 			const ticked = m[1] !== " ";
 			lines.push(`- [${ticked ? "x" : " "}] [[${target}]] due:: ${note.date}${ticked ? ` done:: ${note.date}` : ""}`);
 		}
