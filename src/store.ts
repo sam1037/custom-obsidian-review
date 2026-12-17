@@ -1,4 +1,4 @@
-import { App, TFile, getLinkpath, normalizePath } from "obsidian";
+import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
 import { NewReview, ReviewEntry, addReview, parseReviewLog } from "./reviewlog";
 
 /**
@@ -28,11 +28,21 @@ export class ReviewStore {
 		return this.app.metadataCache.getFirstLinkpathDest(getLinkpath(target), this.path);
 	}
 
+	/** Whether a log target resolves: the note exists and, for a block or heading target, so does the block or heading. */
+	resolves(target: string): boolean {
+		const file = this.resolveFile(target);
+		if (!file) return false;
+		const { subpath } = parseLinktext(target);
+		if (!subpath) return true;
+		const cache = this.app.metadataCache.getFileCache(file);
+		return !!cache && resolveSubpath(cache, subpath) !== null;
+	}
+
 	/** Re-read the log file and re-parse it. */
 	async load(): Promise<ReviewEntry[]> {
 		const file = this.file();
 		const text = file ? await this.app.vault.cachedRead(file) : "";
-		this.entries = parseReviewLog(text, (t) => this.resolveFile(t) !== null);
+		this.entries = parseReviewLog(text, (t) => this.resolves(t));
 		return this.entries;
 	}
 
