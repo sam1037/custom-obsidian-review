@@ -83,6 +83,25 @@ describe("parsing", () => {
 		expect(e?.invalid).toMatch(/link/i);
 	});
 
+	it.each([
+		["[[money MOC#^u26z1gy|that idea]]", "money MOC#^u26z1gy", "block"],
+		["[[projects/url shortener#Lessons learnt|lessons]]", "projects/url shortener#Lessons learnt", "heading"],
+		["[[a#Part one#Detail]]", "a#Part one#Detail", "heading"],
+	])("parses %s as a %3$s target", (link, target, kind) => {
+		const [e] = parseReviewLog(`- [ ] ${link} due:: 2027-01-01`, allResolve);
+		expect(e).toMatchObject({ target, kind, invalid: null });
+	});
+
+	it.each(["money MOC#^gone", "url shortener#Renamed heading"])(
+		"a block or heading target that doesn't resolve (%s) is invalid with a reason",
+		(target) => {
+			const resolvesNoteOnly = (t: string) => !t.includes("#");
+			const [e] = parseReviewLog(`- [ ] [[${target}]] why due:: 2027-01-01`, resolvesNoteOnly);
+			expect(e?.invalid).toContain(target);
+			expect(e).toMatchObject({ target, due: "2027-01-01", why: "why" });
+		},
+	);
+
 	it("uses the link target, not its alias", () => {
 		const [e] = parseReviewLog("- [ ] [[notes/a|Alias]] due:: 2027-01-01", allResolve);
 		expect(e?.target).toBe("notes/a");

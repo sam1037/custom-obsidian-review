@@ -6,6 +6,7 @@ import { ReviewStore } from "./store";
 import { ReviewDashboardView, VIEW_TYPE } from "./view";
 import { registerReviewBlock } from "./codeblock";
 import { importFromOldPlugin } from "./importer";
+import { blockAtCursor, headingAtCursor } from "./editorTargets";
 
 interface Settings {
 	/** Vault path of the review log file. */
@@ -78,19 +79,58 @@ export default class ReviewLaterPlugin extends Plugin {
 			},
 		});
 		this.addCommand({
+			id: "review-block",
+			name: "Review this block…",
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (!file || file.extension !== "md") return false;
+				if (checking) return true;
+				const block = blockAtCursor(editor);
+				if (!block) {
+					new Notice("Move to a line of text to review its block.");
+					return true;
+				}
+				this.promptReview(file, block.subpath, block.label, () => {
+					if (block.addId && !block.addId()) throw new Error("the block's line has changed");
+				});
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "review-heading",
+			name: "Review this heading…",
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (!file || file.extension !== "md") return false;
+				if (checking) return true;
+				const heading = headingAtCursor(editor);
+				if (!heading) {
+					new Notice("No heading above this line.");
+					return true;
+				}
+				this.promptReview(file, heading.subpath, heading.label);
+				return true;
+			},
+		});
+		this.addCommand({
 			id: "open-dashboard",
 			name: "Open review dashboard",
 			callback: () => void this.openDashboard(),
 		});
 	}
 
-	promptReview(file: TFile): void {
+	/**
+	 * Ask for a date, then schedule a review of `file` (or of a block or heading in it, via `subpath`).
+	 * `beforeSave` runs once the date is picked, e.g. to write a new block ID into the note.
+	 */
+	promptReview(file: TFile, subpath = "", label = file.basename, beforeSave?: () => void): void {
 		new DurationModal(
 			this.app,
-			`Review “${file.basename}” in…`,
+			`Review “${label}” in…`,
 			(due, why) => {
-				void this.store
-					.add({ target: this.store.linkTarget(file), due, why })
+				void Promise.resolve()
+					.then(() => beforeSave?.())
+					.then(() => this.store.add({ target: this.store.linkTarget(file, subpath), due, why }))
 					.then(() => new Notice(`Review set for ${due}`))
 					.catch((e: unknown) => new Notice(`Couldn't save review: ${String(e)}`));
 			},
