@@ -154,3 +154,32 @@ export function addReview(text: string, review: NewReview): string {
 	if (text.trim() === "") return `${HEADER}\n${line}`;
 	return `${text}${text.endsWith("\n") ? "" : "\n"}${line}`;
 }
+
+/** Apply `change` to one review line, keeping its line ending. Other lines, and non-review lines, are left as they are. */
+function rewriteLine(text: string, line: number, change: (body: string) => string): string {
+	const lines = text.split("\n");
+	const raw = lines[line];
+	if (raw === undefined) return text;
+	const cr = raw.endsWith("\r") ? "\r" : "";
+	const content = cr ? raw.slice(0, -1) : raw;
+	if (!TASK.test(content)) return text;
+	lines[line] = change(content) + cr;
+	return lines.join("\n");
+}
+
+/** Set a field's value in place, or append it at the end of the line if it's missing. */
+function setField(content: string, name: "due" | "done", value: string): string {
+	const field = new RegExp(`(^|\\s)${name}::[ \\t]*\\S*`);
+	if (field.test(content)) return content.replace(field, `$1${name}:: ${value}`);
+	return `${content.trimEnd()} ${name}:: ${value}`;
+}
+
+/** Mark the review on `line` done: tick it and set done:: to today. */
+export function completeReview(text: string, line: number, today: string): string {
+	return rewriteLine(text, line, (c) => setField(c.replace(/\[[^\]]\]/, "[x]"), "done", today));
+}
+
+/** Move the review on `line` to `due`, rewriting due:: only. Gives an invalid line a valid date. */
+export function snoozeReview(text: string, line: number, due: string): string {
+	return rewriteLine(text, line, (c) => setField(c, "due", due));
+}
