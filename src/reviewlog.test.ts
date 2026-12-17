@@ -170,6 +170,29 @@ describe("items for a date", () => {
 		);
 		expect(itemsForDate(entries, "2026-12-18").map((e) => e.target)).toEqual(["a", "b"]);
 	});
+
+	it("an item ticked today in a past day's list stays listed, shown as done", () => {
+		const file = "- [ ] [[late]] due:: 2026-12-01\n";
+		const after = parseReviewLog(completeReview(file, 0, TODAY), allResolve);
+		expect(itemsForDate(after, "2026-12-01")).toEqual([
+			expect.objectContaining({ target: "late", isDone: true, done: TODAY, due: "2026-12-01" }),
+		]);
+		expect(itemsForDate(after, TODAY)).toEqual([]);
+	});
+
+	it("lists a hand-ticked line without done:: as done on its date", () => {
+		const entries = parseReviewLog("- [x] [[hand]] due:: 2026-12-10\n", allResolve);
+		expect(itemsForDate(entries, "2026-12-10")).toEqual([expect.objectContaining({ isDone: true, done: "2026-12-10" })]);
+	});
+
+	it("leaves out lines whose due date can't be read", () => {
+		const entries = parseReviewLog("- [ ] [[bad]] due:: 2026-13-45\n", allResolve);
+		expect(itemsForDate(entries, "2026-13-45")).toEqual([]);
+	});
+
+	it("is empty for a date with nothing due", () => {
+		expect(itemsForDate(parseReviewLog(FILE, allResolve), "2030-01-01")).toEqual([]);
+	});
 });
 
 describe("add", () => {
