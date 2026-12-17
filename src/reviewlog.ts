@@ -88,13 +88,18 @@ export function parseReviewLog(text: string, resolve: LinkResolver): ReviewEntry
 	return entries;
 }
 
-export interface DashboardGroups {
-	overdue: ReviewEntry[];
-	dueToday: ReviewEntry[];
-	upcoming: ReviewEntry[];
-	invalid: ReviewEntry[];
-	completed: ReviewEntry[];
+/** Where a review stands relative to today; also the dashboard group it belongs to. */
+export type ReviewStatus = "overdue" | "dueToday" | "upcoming" | "invalid" | "completed";
+
+/** Classify one review relative to today. */
+export function statusOf(entry: ReviewEntry, today: string): ReviewStatus {
+	if (entry.invalid || !entry.due) return "invalid";
+	if (entry.isDone) return "completed";
+	if (entry.due < today) return "overdue";
+	return entry.due === today ? "dueToday" : "upcoming";
 }
+
+export type DashboardGroups = Record<ReviewStatus, ReviewEntry[]>;
 
 const byDueAsc = (a: ReviewEntry, b: ReviewEntry) => (a.due ?? "").localeCompare(b.due ?? "") || a.line - b.line;
 const byDoneDesc = (a: ReviewEntry, b: ReviewEntry) => (b.done ?? "").localeCompare(a.done ?? "") || a.line - b.line;
@@ -102,18 +107,26 @@ const byDoneDesc = (a: ReviewEntry, b: ReviewEntry) => (b.done ?? "").localeComp
 /** Group entries for the dashboard relative to today. Open items sort by due ascending, completed by done descending. */
 export function dashboardGroups(entries: ReviewEntry[], today: string): DashboardGroups {
 	const g: DashboardGroups = { overdue: [], dueToday: [], upcoming: [], invalid: [], completed: [] };
-	for (const e of entries) {
-		if (e.invalid || !e.due) g.invalid.push(e);
-		else if (e.isDone) g.completed.push(e);
-		else if (e.due < today) g.overdue.push(e);
-		else if (e.due === today) g.dueToday.push(e);
-		else g.upcoming.push(e);
-	}
+	for (const e of entries) g[statusOf(e, today)].push(e);
 	g.overdue.sort(byDueAsc);
 	g.dueToday.sort(byDueAsc);
 	g.upcoming.sort(byDueAsc);
 	g.completed.sort(byDoneDesc);
 	return g;
+}
+
+/** How many done reviews `target` has in all: the "k×" on completed rows. */
+export function timesReviewed(entries: ReviewEntry[], target: string): number {
+	return entries.filter((e) => e.isDone && e.target === target).length;
+}
+
+/** The target as shown to the user: "note", "note › Heading" or "note › ^block". */
+export function targetLabel(target: string): string {
+	const hash = target.indexOf("#");
+	const path = hash < 0 ? target : target.slice(0, hash);
+	const sub = hash < 0 ? "" : target.slice(hash + 1);
+	const name = (path.split("/").pop() ?? "").replace(/\.md$/, "") || target;
+	return sub ? `${name} › ${sub}` : name;
 }
 
 export interface ReviewCounts {

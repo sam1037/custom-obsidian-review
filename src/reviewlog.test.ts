@@ -9,6 +9,9 @@ import {
 	parseReviewLog,
 	reviewCounts,
 	snoozeReview,
+	statusOf,
+	targetLabel,
+	timesReviewed,
 } from "./reviewlog";
 
 const TODAY = "2026-12-18";
@@ -143,6 +146,61 @@ describe("dashboard groups", () => {
 	});
 	it("puts done reviews in completed, most recently done first", () => {
 		expect(targets(groups().completed)).toEqual(["recent", "old"]);
+	});
+});
+
+describe("status of one review", () => {
+	const status = (line: string, resolve = allResolve) => statusOf(parseReviewLog(line, resolve)[0]!, TODAY);
+
+	it("an open review due before today is overdue", () => {
+		expect(status("- [ ] [[a]] due:: 2026-12-17")).toBe("overdue");
+	});
+	it("an open review due today is due today", () => {
+		expect(status("- [ ] [[a]] due:: 2026-12-18")).toBe("dueToday");
+	});
+	it("an open review due after today is upcoming", () => {
+		expect(status("- [ ] [[a]] due:: 2026-12-19")).toBe("upcoming");
+	});
+	it("a done review is completed, whatever its due date", () => {
+		expect(status("- [x] [[a]] due:: 2026-12-19 done:: 2026-12-18")).toBe("completed");
+	});
+	it("an unreadable date or unresolved link is invalid, even when ticked", () => {
+		expect(status("- [ ] [[a]] due:: someday")).toBe("invalid");
+		expect(status("- [x] [[a]] due:: 2026-12-01", () => false)).toBe("invalid");
+	});
+	it("matches the dashboard group each review lands in", () => {
+		const entries = parseReviewLog(FILE, allResolve);
+		const groups = dashboardGroups(entries, TODAY);
+		for (const e of entries) expect(groups[statusOf(e, TODAY)]).toContain(e);
+	});
+});
+
+describe("times reviewed", () => {
+	const log = [
+		"- [x] [[a]] due:: 2026-01-01 done:: 2026-01-02",
+		"- [x] [[a]] due:: 2026-02-01",
+		"- [ ] [[a]] due:: 2027-01-01",
+		"- [x] [[a#Heading]] due:: 2026-01-01 done:: 2026-01-02",
+		"- [x] [[b]] due:: 2026-01-01 done:: 2026-01-02",
+	].join("\n");
+
+	it("counts the done reviews of exactly that target", () => {
+		const entries = parseReviewLog(log, allResolve);
+		expect(timesReviewed(entries, "a")).toBe(2);
+		expect(timesReviewed(entries, "a#Heading")).toBe(1);
+		expect(timesReviewed(entries, "c")).toBe(0);
+	});
+});
+
+describe("target label", () => {
+	it.each([
+		["note", "note"],
+		["folder/note", "note"],
+		["folder/note.md", "note"],
+		["note#Heading", "note › Heading"],
+		["folder/note#^abc123", "note › ^abc123"],
+	])("%s reads as %s", (target, label) => {
+		expect(targetLabel(target)).toBe(label);
 	});
 });
 
