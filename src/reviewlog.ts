@@ -5,7 +5,14 @@
  *
  * Pure module (no Obsidian imports): it parses the file text, answers queries,
  * and returns new file text for changes. Every change rewrites only its own line.
+ * It is also the public surface for date-input parsing (see dateInput.ts) and for
+ * planning an import from the old Review plugin.
  */
+
+import { isIsoDate } from "./dateInput";
+
+export { parseDateInput } from "./dateInput";
+export type { DateInputOptions, DateInputResult } from "./dateInput";
 
 export const HEADER = "%% Managed by Review Later. You can edit by hand: one review per line. %%";
 
@@ -33,14 +40,6 @@ export type LinkResolver = (target: string) => boolean;
 const TASK = /^\s*[-*+] \[([^\]])\]\s?(.*)$/;
 const LINK = /\[\[([^\]]*)\]\]/;
 const FIELD = /(?:^|\s)(due|done)::\s*(\S*)/g;
-
-function isIsoDate(s: string): boolean {
-	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-	if (!m) return false;
-	const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-	const date = new Date(Date.UTC(y, mo - 1, d));
-	return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
-}
 
 function kindOf(target: string): TargetKind {
 	const hash = target.indexOf("#");
@@ -158,12 +157,17 @@ export interface NewReview {
 	why?: string;
 }
 
+/** Append whole lines at the end of the file, creating the header if the file is empty. */
+function appendLines(text: string, lines: string[]): string {
+	const block = lines.map((l) => `${l}\n`).join("");
+	if (text.trim() === "") return `${HEADER}\n${block}`;
+	return `${text}${text.endsWith("\n") ? "" : "\n"}${block}`;
+}
+
 /** Append a review line at the end of the file, creating the header if the file is empty. */
 export function addReview(text: string, review: NewReview): string {
 	const why = (review.why ?? "").replace(/\s+/g, " ").trim();
-	const line = `- [ ] [[${review.target}]]${why ? ` ${why}` : ""} due:: ${review.due}\n`;
-	if (text.trim() === "") return `${HEADER}\n${line}`;
-	return `${text}${text.endsWith("\n") ? "" : "\n"}${line}`;
+	return appendLines(text, [`- [ ] [[${review.target}]]${why ? ` ${why}` : ""} due:: ${review.due}`]);
 }
 
 /** Apply `change` to one review line, keeping its line ending. Other lines, and non-review lines, are left as they are. */
@@ -193,4 +197,52 @@ export function completeReview(text: string, line: number, today: string): strin
 /** Move the review on `line` to `due`, rewriting due:: only. Gives an invalid line a valid date. */
 export function snoozeReview(text: string, line: number, due: string): string {
 	return rewriteLine(text, line, (c) => setField(c, "due", due));
+}
+
+// ---------- import from the old Review plugin ----------
+// The old plugin wrote `- [ ] Review: [[X]]` lines into the daily note of the review date.
+// Open lines become reviews due on that date; ticked lines become done reviews with done = due.
+// Daily notes are only read, never changed.
+
+export interface DailyNote {
+	/** The daily note's date, YYYY-MM-DD. */
+	date: string;
+	text: string;
+}
+
+export interface ImportPlan {
+	/** Old reviews already in the log (same target and due date). */
+	alreadyImported: number;
+	/** Old reviews that the import adds. */
+	newCount: number;
+	/** The review log text after the import; equal to the input when nothing is new. */
+	text: string;
+}
+
+const OLD_LINE = /^\s*[-*+] \[([ xX])\] Review: \[\[([^\]]+)\]\]/;
+
+/** Plan importing old reviews from the given daily notes into the review log text. */
+export function planImport(logText: string, notes: DailyNote[]): ImportPlan {
+	const seen = new Set(parseReviewLog(logText, () => true).map((e) => `${e.target}\n${e.due ?? ""}`));
+	const lines: string[] = [];
+	let alreadyImported = 0;
+
+	for (const note of notes) {
+		for (const raw of note.text.split("\n")) {
+			const m = OLD_LINE.exec(raw);
+			const target = m?.[2]?.split("|")[0]?.trim();
+			if (!m || !target) continue;
+			const key = `${target}\n${note.date}`;
+			if (seen.has(key)) {
+				alreadyImported++;
+				continue;
+			}
+			seen.add(key);
+			const ticked = m[1] !== " ";
+			lines.push(`- [${ticked ? "x" : " "}] [[${target}]] due:: ${note.date}${ticked ? ` done:: ${note.date}` : ""}`);
+		}
+	}
+
+	if (!lines.length) return { alreadyImported, newCount: 0, text: logText };
+	return { alreadyImported, newCount: lines.length, text: appendLines(logText, lines) };
 }

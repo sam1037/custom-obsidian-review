@@ -1,6 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
-import { DailyNote, ImportPlan, planImport } from "./importplan";
-import { NewReview, ReviewEntry, addReview, completeReview, openReviewsForNote, parseReviewLog, snoozeReview } from "./reviewlog";
+import { DailyNote, ImportPlan, NewReview, ReviewEntry, planImport, addReview, completeReview, openReviewsForNote, parseReviewLog, snoozeReview } from "./reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,

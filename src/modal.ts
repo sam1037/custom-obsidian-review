@@ -1,5 +1,5 @@
 import { App, Modal, moment } from "obsidian";
-import { DateInputResult, parseDateInput } from "./dateInput";
+import { DateInputResult, parseDateInput } from "./reviewlog";
 import { relativeLabel, today } from "./dates";
 
 /** Resolve picker input against today, using the locale's week start. */

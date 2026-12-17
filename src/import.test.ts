@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planImport } from "./importplan";
-import { HEADER, parseReviewLog } from "./reviewlog";
+import { HEADER, parseReviewLog, planImport } from "./reviewlog";
 
 const allResolve = () => true;
 
