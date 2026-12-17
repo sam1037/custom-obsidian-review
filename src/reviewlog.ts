@@ -141,6 +141,17 @@ export function itemsForDate(entries: ReviewEntry[], date: string): ReviewEntry[
 	return entries.filter((e) => e.due === date);
 }
 
+/**
+ * Open reviews of one note, including its block and heading targets, oldest due first.
+ * `isNote` gets each target's link path (no `#subpath`) and answers whether it opens that note.
+ * Done reviews and invalid lines are left out.
+ */
+export function openReviewsForNote(entries: ReviewEntry[], isNote: (linkpath: string) => boolean): ReviewEntry[] {
+	return entries
+		.filter((e) => !e.isDone && !e.invalid && e.due && isNote(e.target.split("#")[0] ?? ""))
+		.sort(byDueAsc);
+}
+
 export interface NewReview {
 	target: string;
 	due: string;

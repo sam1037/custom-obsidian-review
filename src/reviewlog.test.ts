@@ -5,6 +5,7 @@ import {
 	completeReview,
 	dashboardGroups,
 	itemsForDate,
+	openReviewsForNote,
 	parseReviewLog,
 	reviewCounts,
 	snoozeReview,
@@ -301,5 +302,48 @@ describe("snooze", () => {
 
 	it("leaves the file unchanged for a line that isn't a review", () => {
 		expect(snoozeReview(FILE, 0, "2027-01-05")).toBe(FILE);
+	});
+});
+
+describe("open reviews for a note", () => {
+	const LOG = [
+		HEADER,
+		"- [ ] [[waymo#Later]] heading due:: 2027-02-01",
+		"- [ ] [[other]] due:: 2025-01-01",
+		"- [ ] [[waymo]] note due:: 2027-01-10",
+		"- [x] [[waymo]] done already due:: 2024-01-01 done:: 2024-01-02",
+		"- [ ] [[cars/waymo#^abc123|alias]] block due:: 2026-11-30",
+		"- [ ] [[waymo]] no date yet due:: someday",
+		"- [ ] [[waymo]] again due:: 2027-01-10",
+	].join("\n");
+	// The resolver maps a link path (no #subpath) to the note it opens.
+	const isWaymo = (linkpath: string) => linkpath === "waymo" || linkpath === "cars/waymo";
+
+	it("includes the note's own, block and heading reviews, oldest due first", () => {
+		const open = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
+		expect(open.map((e) => e.why)).toEqual(["block", "note", "again", "heading"]);
+	});
+
+	it("leaves out done reviews, invalid lines and other notes' reviews", () => {
+		const open = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
+		expect(open.every((e) => !e.isDone && !e.invalid && e.target.includes("waymo"))).toBe(true);
+	});
+
+	it("passes only the link path to the resolver, without #subpath or alias", () => {
+		const seen: string[] = [];
+		openReviewsForNote(parseReviewLog(LOG, allResolve), (p) => (seen.push(p), false));
+		expect(seen).toContain("cars/waymo");
+		expect(seen.some((p) => p.includes("#") || p.includes("|"))).toBe(false);
+	});
+
+	it("is empty when the note has no open reviews", () => {
+		expect(openReviewsForNote(parseReviewLog(LOG, allResolve), (p) => p === "nothing")).toEqual([]);
+	});
+
+	it("the chosen one can be completed without touching the others", () => {
+		const [oldest] = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
+		const out = completeReview(LOG, oldest!.line, TODAY);
+		const after = openReviewsForNote(parseReviewLog(out, allResolve), isWaymo);
+		expect(after.map((e) => e.why)).toEqual(["note", "again", "heading"]);
 	});
 });
