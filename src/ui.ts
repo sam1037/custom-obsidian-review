@@ -1,6 +1,7 @@
-import { TFile, moment, setIcon } from "obsidian";
+import { Notice, TFile, moment, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { ISO, today } from "./dates";
+import { DurationModal } from "./modal";
 import type { ReviewEntry } from "./reviewlog";
 
 /** TickTick-style due label: "Today", "1 Day Left", "3 Days Overdue". */
@@ -52,17 +53,56 @@ function row(plugin: ReviewLaterPlugin, list: HTMLElement, cls: string, entry: R
 	return { check, meta };
 }
 
+/** Run `action` on click, and on Enter/Space for keyboard users. */
+function onActivate(el: HTMLElement, action: () => void): void {
+	el.addEventListener("click", (e) => {
+		e.preventDefault();
+		action();
+	});
+	el.addEventListener("keydown", (e) => {
+		if (e.key !== "Enter" && e.key !== " ") return;
+		e.preventDefault();
+		action();
+	});
+}
+
+function complete(plugin: ReviewLaterPlugin, entry: ReviewEntry): void {
+	if (!entry.due) {
+		new Notice("Give this review a date first: click its label to snooze it.");
+		return;
+	}
+	void plugin.store
+		.complete(entry, today())
+		.then((ok) => {
+			if (!ok) new Notice("The review file changed; try again.");
+		})
+		.catch((e: unknown) => new Notice(`Couldn't complete review: ${String(e)}`));
+}
+
+function snooze(plugin: ReviewLaterPlugin, entry: ReviewEntry): void {
+	const name = entry.target.split("/").pop() || "review";
+	new DurationModal(plugin.app, `Snooze “${name}” to…`, (due) => {
+		void plugin.store
+			.snooze(entry, due)
+			.then((ok) => new Notice(ok ? `Review moved to ${due}` : "The review file changed; try again."))
+			.catch((e: unknown) => new Notice(`Couldn't snooze review: ${String(e)}`));
+	}).open();
+}
+
 export type RowStatus = "overdue" | "due" | "upcoming" | "invalid";
 
 /** An open (or invalid) review. */
 export function renderScheduledRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry, status: RowStatus): void {
 	const { check, meta } = row(plugin, list, `is-${status}`, entry);
 	check.setAttr("aria-checked", "false");
-	meta.createSpan({
+	check.setAttr("aria-label", "Mark reviewed");
+	onActivate(check, () => complete(plugin, entry));
+	const due = meta.createEl("button", {
 		cls: "review-later-due",
 		text: entry.invalid || !entry.due ? "Invalid" : dueLabel(entry.due),
-		attr: { "aria-label": entry.invalid ?? entry.due ?? "" },
+		attr: { "aria-label": `${entry.invalid ?? entry.due ?? ""} · click to snooze` },
 	});
+	onActivate(due, () => snooze(plugin, entry));
 }
 
 /** A completed review: checked box, greyed title, when it was done. */
@@ -72,5 +112,10 @@ export function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement,
 	check.setAttr("aria-checked", "true");
 	setIcon(check, "check");
 	const done = entry.done ?? "";
-	meta.createSpan({ cls: "review-later-due", text: sinceLabel(done), attr: { "aria-label": `Reviewed on ${done}` } });
+	const times = plugin.store.entries.filter((e) => e.isDone && e.target === entry.target).length;
+	meta.createSpan({
+		cls: "review-later-due",
+		text: `${sinceLabel(done)} · ${times}×`,
+		attr: { "aria-label": `Reviewed on ${done}, ${times} time${times === 1 ? "" : "s"} in all` },
+	});
 }

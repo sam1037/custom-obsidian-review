@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HEADER, addReview, dashboardGroups, itemsForDate, parseReviewLog } from "./reviewlog";
+import { HEADER, addReview, completeReview, dashboardGroups, itemsForDate, parseReviewLog, snoozeReview } from "./reviewlog";
 
 const TODAY = "2026-12-18";
 const allResolve = () => true;
@@ -161,5 +161,63 @@ describe("add", () => {
 		expect(parseReviewLog(text, allResolve)).toEqual([
 			expect.objectContaining({ target: "note#^abc", kind: "block", why: "multi line", due: "2027-01-01", isDone: false, invalid: null }),
 		]);
+	});
+});
+
+describe("complete", () => {
+	const lineOf = (text: string, target: string) => parseReviewLog(text, allResolve).find((e) => e.target === target)!.line;
+
+	it("ticks the line and writes done:: today, changing only that line", () => {
+		const out = completeReview(FILE, lineOf(FILE, "MBA purchase"), TODAY);
+		expect(out).toBe(FILE.replace("- [ ] [[MBA purchase]] was it worth it? due:: 2027-03-15", "- [x] [[MBA purchase]] was it worth it? due:: 2027-03-15 done:: 2026-12-18"));
+	});
+
+	it("leaves the review done today", () => {
+		const out = completeReview(FILE, lineOf(FILE, "waymo"), TODAY);
+		expect(parseReviewLog(out, allResolve).find((e) => e.target === "waymo")).toMatchObject({ isDone: true, done: TODAY, invalid: null });
+	});
+
+	it("keeps Windows line endings", () => {
+		expect(completeReview("x\r\n- [ ] [[a]] due:: 2026-12-01\r\ny", 1, TODAY)).toBe("x\r\n- [x] [[a]] due:: 2026-12-01 done:: 2026-12-18\r\ny");
+	});
+
+	it("replaces an existing done:: date rather than adding a second one", () => {
+		expect(completeReview("- [ ] [[a]] due:: 2026-12-01 done:: bad", 0, TODAY)).toBe("- [x] [[a]] due:: 2026-12-01 done:: 2026-12-18");
+	});
+
+	it("leaves the file unchanged for a line that isn't a review", () => {
+		expect(completeReview(FILE, 3, TODAY)).toBe(FILE);
+	});
+});
+
+describe("snooze", () => {
+	it("rewrites only due::, keeping the link and the why", () => {
+		const out = snoozeReview(FILE, 4, "2027-06-01");
+		expect(out).toBe(FILE.replace("was it worth it? due:: 2027-03-15", "was it worth it? due:: 2027-06-01"));
+	});
+
+	it("moves the review to the new date", () => {
+		const out = snoozeReview(FILE, 2, "2027-01-05");
+		expect(dashboardGroups(parseReviewLog(out, allResolve), TODAY).upcoming.map((e) => e.target)).toContain("waymo");
+	});
+
+	it("repairs a line with an unreadable due date", () => {
+		const out = snoozeReview("- [ ] [[a]] why due:: someday\n", 0, "2027-01-05");
+		expect(out).toBe("- [ ] [[a]] why due:: 2027-01-05\n");
+		expect(parseReviewLog(out, allResolve)[0]).toMatchObject({ due: "2027-01-05", why: "why", invalid: null });
+	});
+
+	it("repairs a line with an empty due:: field", () => {
+		expect(snoozeReview("- [ ] [[a]] due::", 0, "2027-01-05")).toBe("- [ ] [[a]] due:: 2027-01-05");
+	});
+
+	it("repairs a line with no due:: by adding one at the end", () => {
+		const out = snoozeReview("- [ ] [[a]] look again  \r\n", 0, "2027-01-05");
+		expect(out).toBe("- [ ] [[a]] look again due:: 2027-01-05\r\n");
+		expect(parseReviewLog(out, allResolve)[0]).toMatchObject({ why: "look again", due: "2027-01-05", invalid: null });
+	});
+
+	it("leaves the file unchanged for a line that isn't a review", () => {
+		expect(snoozeReview(FILE, 0, "2027-01-05")).toBe(FILE);
 	});
 });

@@ -1,5 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath } from "obsidian";
-import { NewReview, ReviewEntry, addReview, parseReviewLog } from "./reviewlog";
+import { NewReview, ReviewEntry, addReview, completeReview, parseReviewLog, snoozeReview } from "./reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,
@@ -40,6 +40,34 @@ export class ReviewStore {
 	async add(review: NewReview): Promise<void> {
 		const file = await this.ensureFile();
 		await this.app.vault.process(file, (text) => addReview(text, review));
+	}
+
+	/** Mark a review done today. */
+	async complete(entry: ReviewEntry, today: string): Promise<boolean> {
+		return this.change(entry, (text) => completeReview(text, entry.line, today));
+	}
+
+	/** Move a review to a new due date (also repairs an invalid line). */
+	async snooze(entry: ReviewEntry, due: string): Promise<boolean> {
+		return this.change(entry, (text) => snoozeReview(text, entry.line, due));
+	}
+
+	/**
+	 * Rewrite the entry's line, but only if that line still holds the same review;
+	 * the file may have been edited since it was last parsed. Returns whether it changed.
+	 */
+	private async change(entry: ReviewEntry, apply: (text: string) => string): Promise<boolean> {
+		const file = this.file();
+		if (!file) return false;
+		let changed = false;
+		await this.app.vault.process(file, (text) => {
+			const current = parseReviewLog(text, () => true).find((e) => e.line === entry.line);
+			if (current?.target !== entry.target) return text;
+			const next = apply(text);
+			changed = next !== text;
+			return next;
+		});
+		return changed;
 	}
 
 	/** Target text for linking `file` from the log file. */
