@@ -117,6 +117,25 @@ export function dashboardGroups(entries: ReviewEntry[], today: string): Dashboar
 	return g;
 }
 
+export interface ReviewCounts {
+	dueToday: number;
+	overdue: number;
+	/** Due today plus overdue: the status-bar count. */
+	due: number;
+	invalid: number;
+}
+
+/** Counts for the startup/day-rollover notice and the status bar. */
+export function reviewCounts(entries: ReviewEntry[], today: string): ReviewCounts {
+	const g = dashboardGroups(entries, today);
+	return {
+		dueToday: g.dueToday.length,
+		overdue: g.overdue.length,
+		due: g.dueToday.length + g.overdue.length,
+		invalid: g.invalid.length,
+	};
+}
+
 /** Open and done items due on the given date. Overdue items are not carried forward. */
 export function itemsForDate(entries: ReviewEntry[], date: string): ReviewEntry[] {
 	return entries.filter((e) => e.due === date);
