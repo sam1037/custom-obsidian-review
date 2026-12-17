@@ -1,8 +1,7 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
-import { relativeLabel } from "./dates";
 import { collectReviews, ScheduledReview, Status } from "./store";
-import { renderLink, renderScheduledRow } from "./ui";
+import { renderCompletedRow, renderScheduledRow } from "./ui";
 
 export const VIEW_TYPE = "review-later-dashboard";
 
@@ -43,38 +42,34 @@ export class ReviewDashboardView extends ItemView {
 		const root = this.contentEl;
 		root.empty();
 		root.addClass("review-later-dashboard");
+		const page = root.createDiv({ cls: "review-later-page" });
+		page.createEl("h2", { cls: "review-later-heading", text: "Reviews" });
 
 		const { scheduled, reviewed } = collectReviews(this.app);
 		const by = (s: Status) => scheduled.filter((r) => r.status === s);
 
+		// Like TickTick: empty sections are hidden entirely.
 		for (const { status, title } of SECTIONS) {
 			const items = by(status);
-			if (status === "invalid" && items.length === 0) continue;
-			this.section(root, title, items.length, (list) => {
-				if (!items.length) list.createDiv({ cls: "review-later-empty", text: "Nothing here" });
+			if (!items.length) continue;
+			this.section(page, title, items.length, (list) => {
 				items.forEach((i: ScheduledReview) => renderScheduledRow(this.plugin, list, i));
 			});
 		}
+		if (!scheduled.length) page.createDiv({ cls: "review-later-empty", text: "No reviews scheduled. Run “Set review date…” on a note." });
 
-		this.section(root, "Completed", reviewed.length, (list) => {
-			if (!reviewed.length) list.createDiv({ cls: "review-later-empty", text: "Nothing reviewed yet" });
-			for (const r of reviewed.slice(0, COMPLETED_LIMIT)) {
-				const last = r.dates[r.dates.length - 1] ?? "";
-				const row = list.createDiv({ cls: "review-later-row is-completed" });
-				const main = row.createDiv({ cls: "review-later-row-main" });
-				renderLink(this.plugin, main, r.file);
-				main.createSpan({
-					cls: "review-later-date",
-					text: `reviewed ${relativeLabel(last)}${r.dates.length > 1 ? ` · ${r.dates.length}×` : ""}`,
-				});
-			}
+		if (reviewed.length) this.section(page, "Completed", reviewed.length, (list) => {
+			for (const r of reviewed.slice(0, COMPLETED_LIMIT)) renderCompletedRow(this.plugin, list, r.file, r.dates);
 		}, true);
 	}
 
 	private section(root: HTMLElement, title: string, count: number, fill: (list: HTMLElement) => void, collapsed = false): void {
 		const details = root.createEl("details", { cls: "review-later-section" });
 		details.open = !collapsed;
-		details.createEl("summary", { text: `${title} (${count})` });
+		const summary = details.createEl("summary", { cls: "review-later-section-header" });
+		setIcon(summary.createSpan({ cls: "review-later-chevron" }), "chevron-right");
+		summary.createSpan({ cls: "review-later-section-title", text: title });
+		summary.createSpan({ cls: "review-later-count", text: String(count) });
 		fill(details.createDiv({ cls: "review-later-list" }));
 	}
 }

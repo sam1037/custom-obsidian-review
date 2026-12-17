@@ -1,20 +1,31 @@
 # Review Later: notes for agents
 
-Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes for review after N days.
+Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, blocks and headings for review on a later date. **The full spec is in `docs/SPEC.md`; read it before changing behaviour.**
 
 ## Commands
 
 - `npm run build`: type-check, then bundle into `main.js`.
 - `npm run dev`: rebuild on every change.
+- `npm test`: Vitest tests of the review log module. Add Vitest and this script if they aren't set up yet.
 - `npx eslint src`: lint with `eslint-plugin-obsidianmd`. Its API-version checks follow `minAppVersion` in `manifest.json`.
 - To test by hand, copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/review-later/` and reload Obsidian.
 
 ## Design decisions (don't undo these without asking)
 
-- **The note's own frontmatter is the source of truth.** `review: YYYY-MM-DD` holds the next review date. `reviewed: [YYYY-MM-DD, …]` holds the history, sorted and without duplicates. There is no central data file. The list is rebuilt from `metadataCache` each time (`src/store.ts`).
-- Write frontmatter only through `app.fileManager.processFrontMatter`. When reading, accept any valid YAML form of the dates, because Linter reformats frontmatter.
-- Date input accepts relative values (`30d`, `2w`, `3m`, `1y`) or an ISO date (`src/dates.ts`). Don't add a natural-language-dates dependency.
-- Reviews are one-shot, and there's no recurrence. Snoozing only overwrites `review`, while "Mark reviewed" adds today's date to `reviewed` and clears `review`.
-- The daily-note ```` ```review``` ```` block renders live and never writes into the note.
+- **Storage is one markdown file in the vault**, `_review_later.md` by default (the path is a setting). There's one review per line:
+  `- [ ] [[target]] optional why text due:: YYYY-MM-DD done:: YYYY-MM-DD`
+  - A target is a note, a block (`#^id`) or a heading (`#Heading`). Using wikilinks means Obsidian keeps targets correct when notes are renamed.
+  - Add new lines at the end. Every change rewrites only its own line, and other lines are preserved byte-for-byte.
+  - Duplicates are allowed: a target can have several reviews, including several open ones.
+  - A line ticked by hand without `done::` counts as done on its due date.
+  - Lines with a bad date or an unresolved link are **invalid**. Show them; never drop them.
+  - **No frontmatter storage.** The prototype's `review:` / `reviewed:` properties are gone.
+- **The core logic lives in one pure review log module with no Obsidian imports.** It takes the file text, "today" and a link-resolver function, and returns parsed entries, queries (dashboard groups, items for a date, open reviews for a note) and new file text after add, complete or snooze. This is the **only test seam**: test its external behaviour only.
+- **The Obsidian layer stays thin.** Views, the date-picker window, commands and settings only display the core's answers and pass it actions. Write files only through atomic read-modify-write (`vault.process`).
+- **Date input:** short durations (`3m`, `45d`), ISO dates, and natural language through **bundled chrono-node**, with the extra rules from the Natural Language Dates plugin ported over (see the spec). **Don't call the Natural Language Dates plugin at runtime.** Ambiguous dates resolve to the future, and past dates are rejected.
+- **Completing and snoozing:** ticking sets `[x]` and writes `done::` with today's date. Snooze rewrites `due::` only. Reviews are one-shot; there's no recurrence.
+- **Daily-note ```` ```review``` ```` block:** lists the reviews **due on that note's date**, open and done. It doesn't carry overdue reviews forward (the dashboard handles those), it renders live, and it never writes into the note.
+- **Dashboard:** a custom view opened as a main-area **tab**, not in the sidebar, styled like TickTick's list.
+- **Import from the old Review plugin:** a button in settings (not a command). It shows "N already imported · M new" and never edits the old daily notes.
 - The plugin must work on mobile (`isDesktopOnly: false`), so don't use Node or Electron APIs.
 - Don't add file-menu (right-click) entries, because the user browses with Notebook Navigator.

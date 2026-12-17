@@ -22,59 +22,172 @@
 	margin-top: var(--size-4-3);
 }
 
-.review-later-section > summary {
-	font-weight: var(--font-semibold);
+/* ---- Dashboard / rows (TickTick-style list) ---- */
+.review-later-page {
+	max-width: 900px;
+	margin: 0 auto;
+	padding: var(--size-4-4) var(--size-4-6);
+}
+.review-later-heading {
+	margin: 0 0 var(--size-4-4);
+}
+.review-later-section {
+	margin-bottom: var(--size-4-3);
+}
+.review-later-section-header {
+	list-style: none;
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-2);
 	cursor: pointer;
 	padding: var(--size-4-2) 0;
+	user-select: none;
 }
+.review-later-section-header::-webkit-details-marker {
+	display: none;
+}
+.review-later-chevron {
+	display: inline-flex;
+	align-self: center;
+	color: var(--text-muted);
+	transition: transform 120ms ease;
+}
+.review-later-chevron svg {
+	width: 14px;
+	height: 14px;
+}
+.review-later-section[open] .review-later-chevron {
+	transform: rotate(90deg);
+}
+.review-later-section-title {
+	font-size: 1.15em;
+	font-weight: var(--font-bold);
+}
+.review-later-count {
+	color: var(--text-faint);
+}
+
 .review-later-row {
 	display: flex;
 	align-items: center;
-	gap: var(--size-4-2);
-	padding: var(--size-4-1) var(--size-4-2);
-	border-left: 3px solid transparent;
-	border-radius: var(--radius-s);
+	gap: var(--size-4-3);
+	padding: var(--size-4-3) var(--size-4-2);
+	border-radius: var(--radius-m);
+	position: relative;
+}
+/* thin divider starting under the title, like TickTick */
+.review-later-row + .review-later-row::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: calc(var(--size-4-2) + 18px + var(--size-4-3));
+	right: var(--size-4-2);
+	border-top: 1px solid var(--background-modifier-border);
 }
 .review-later-row:hover {
 	background: var(--background-modifier-hover);
 }
-.review-later-row.is-overdue {
-	border-left-color: var(--text-error);
+.review-later-row:hover::before,
+.review-later-row:hover + .review-later-row::before {
+	border-top-color: transparent;
 }
-.review-later-row.is-due {
-	border-left-color: var(--text-accent);
+
+.review-later-check {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	border: 2px solid var(--text-faint);
+	border-radius: 5px;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transition: border-color 100ms ease, background 100ms ease;
 }
-.review-later-row.is-invalid {
-	border-left-color: var(--text-warning);
+.review-later-check:hover {
+	border-color: var(--interactive-accent);
 }
-.review-later-row-main {
+.review-later-row.is-overdue .review-later-check {
+	border-color: var(--color-orange);
+}
+.review-later-check.is-checked {
+	background: var(--text-faint);
+	border-color: var(--text-faint);
+	color: var(--background-primary);
+}
+.review-later-check svg {
+	width: 12px;
+	height: 12px;
+	stroke-width: 3;
+}
+
+.review-later-body {
 	flex: 1;
 	min-width: 0;
-	display: flex;
-	flex-direction: column;
 }
-.review-later-link {
+.review-later-title {
+	display: block;
+	color: var(--text-normal);
+	text-decoration: none;
+	font-size: 1.05em;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.review-later-date {
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
+.review-later-title:hover {
+	text-decoration: underline;
+	color: var(--text-normal);
 }
-.review-later-actions {
-	display: flex;
-	gap: var(--size-4-1);
-}
-.review-later-actions button {
-	padding: var(--size-2-2) var(--size-4-2);
-}
-.review-later-empty {
+.review-later-row.is-completed .review-later-title {
 	color: var(--text-faint);
-	font-size: var(--font-ui-small);
-	padding: var(--size-4-1) var(--size-4-2);
 }
 
+.review-later-meta {
+	flex: none;
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-2);
+	max-width: 45%;
+	font-size: var(--font-ui-small);
+}
+.review-later-folder {
+	color: var(--text-faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.review-later-due {
+	white-space: nowrap;
+	color: var(--color-blue);
+}
+button.review-later-due {
+	background: none;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+	height: auto;
+	font-size: inherit;
+	cursor: pointer;
+}
+button.review-later-due:hover {
+	text-decoration: underline;
+}
+.review-later-row.is-overdue .review-later-due {
+	color: var(--color-red);
+}
+.review-later-row.is-invalid .review-later-due {
+	color: var(--color-orange);
+}
+.review-later-row.is-completed .review-later-due {
+	color: var(--text-faint);
+}
+
+.review-later-empty {
+	color: var(--text-faint);
+	padding: var(--size-4-3) var(--size-4-2);
+}
+
+/* ---- Daily-note block ---- */
 .review-later-block {
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);

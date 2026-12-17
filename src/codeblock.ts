@@ -2,7 +2,7 @@ import { MarkdownPostProcessorContext, MarkdownRenderChild, moment } from "obsid
 import type ReviewLaterPlugin from "./main";
 import { ISO, today } from "./dates";
 import { collectReviews } from "./store";
-import { renderLink, renderScheduledRow } from "./ui";
+import { renderCompletedRow, renderScheduledRow } from "./ui";
 
 /**
  * ```review``` block for the daily note template.
@@ -57,7 +57,7 @@ class ReviewBlock extends MarkdownRenderChild {
 			el.createDiv({ cls: "review-later-block-title", text: `Reviewed this day (${done.length})` });
 			const list = el.createDiv({ cls: "review-later-list" });
 			if (!done.length) list.createDiv({ cls: "review-later-empty", text: "No reviews recorded" });
-			for (const r of done) renderLink(this.plugin, list.createDiv({ cls: "review-later-row is-completed" }), r.file);
+			for (const r of done) renderCompletedRow(this.plugin, list, r.file, r.dates);
 		} else {
 			const items = scheduled.filter((r) => r.date === date);
 			el.createDiv({ cls: "review-later-block-title", text: `Reviews scheduled (${items.length})` });
