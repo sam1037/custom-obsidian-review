@@ -1,6 +1,6 @@
 # Review Later: notes for agents
 
-Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, blocks and headings for review on a later date. **The full spec is in `docs/SPEC.md`; read it before changing behaviour.**
+Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, blocks and headings for review on a later date. **The full spec is in `.scratch/review-later-v1/spec.md`; read it before changing behaviour.**
 
 ## Commands
 
@@ -29,3 +29,13 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - **Import from the old Review plugin:** a button in settings (not a command). It shows "N already imported · M new" and never edits the old daily notes.
 - The plugin must work on mobile (`isDesktopOnly: false`), so don't use Node or Electron APIs.
 - Don't add file-menu (right-click) entries, because the user browses with Notebook Navigator.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are local markdown files under `.scratch/<feature>/` (spec in `spec.md`, tickets in `issues/NN-<slug>.md`). See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when needed. See `docs/agents/domain.md`.
