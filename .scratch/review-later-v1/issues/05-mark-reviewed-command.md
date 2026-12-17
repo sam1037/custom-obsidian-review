@@ -2,7 +2,7 @@
 
 **Blocked by:** 03 (Complete and snooze), 04 (Block and heading reviews)
 
-**Status:** open
+**Status:** resolved
 
 ## What to build
 

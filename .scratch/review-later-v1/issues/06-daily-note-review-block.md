@@ -2,7 +2,7 @@
 
 **Blocked by:** 03 (Complete and snooze)
 
-**Status:** open
+**Status:** resolved
 
 ## What to build
 

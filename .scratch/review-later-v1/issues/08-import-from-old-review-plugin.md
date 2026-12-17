@@ -2,7 +2,7 @@
 
 **Blocked by:** 01 (Review log file replaces frontmatter storage)
 
-**Status:** open
+**Status:** resolved
 
 ## What to build
 
