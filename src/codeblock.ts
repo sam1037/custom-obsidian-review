@@ -1,14 +1,12 @@
 import { MarkdownPostProcessorContext, MarkdownRenderChild, moment } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { ISO, today } from "./dates";
-import { collectReviews } from "./store";
+import { itemsForDate } from "./reviewlog";
 import { renderCompletedRow, renderScheduledRow } from "./ui";
 
 /**
- * ```review``` block for the daily note template.
- * - Today's note: live list of due + overdue reviews with actions.
- * - Past note: log of notes reviewed that day.
- * - Future note: reviews scheduled for that day.
+ * ```review``` block for the daily note template: the reviews due on the note's date,
+ * open and done. Overdue reviews aren't carried forward (the dashboard has them).
  * Nothing is written into the note, so it can't go stale.
  */
 export function registerReviewBlock(plugin: ReviewLaterPlugin): void {
@@ -44,26 +42,14 @@ class ReviewBlock extends MarkdownRenderChild {
 
 		const date = this.noteDate();
 		const now = today();
-		const { scheduled, reviewed } = collectReviews(this.plugin.app, now);
-
-		if (date === now) {
-			const items = scheduled.filter((r) => r.status === "overdue" || r.status === "due" || r.status === "invalid");
-			el.createDiv({ cls: "review-later-block-title", text: `Reviews due (${items.length})` });
-			const list = el.createDiv({ cls: "review-later-list" });
-			if (!items.length) list.createDiv({ cls: "review-later-empty", text: "Nothing to review today 🎉" });
-			items.forEach((i) => renderScheduledRow(this.plugin, list, i));
-		} else if (date < now) {
-			const done = reviewed.filter((r) => r.dates.includes(date));
-			el.createDiv({ cls: "review-later-block-title", text: `Reviewed this day (${done.length})` });
-			const list = el.createDiv({ cls: "review-later-list" });
-			if (!done.length) list.createDiv({ cls: "review-later-empty", text: "No reviews recorded" });
-			for (const r of done) renderCompletedRow(this.plugin, list, r.file, r.dates);
-		} else {
-			const items = scheduled.filter((r) => r.date === date);
-			el.createDiv({ cls: "review-later-block-title", text: `Reviews scheduled (${items.length})` });
-			const list = el.createDiv({ cls: "review-later-list" });
-			if (!items.length) list.createDiv({ cls: "review-later-empty", text: "None scheduled" });
-			items.forEach((i) => renderScheduledRow(this.plugin, list, i));
+		const items = itemsForDate(this.plugin.store.entries, date);
+		el.createDiv({ cls: "review-later-block-title", text: `Reviews (${items.length})` });
+		const list = el.createDiv({ cls: "review-later-list" });
+		if (!items.length) list.createDiv({ cls: "review-later-empty", text: "No reviews due this day" });
+		for (const e of items) {
+			if (e.invalid) renderScheduledRow(this.plugin, list, e, "invalid");
+			else if (e.isDone) renderCompletedRow(this.plugin, list, e);
+			else renderScheduledRow(this.plugin, list, e, date < now ? "overdue" : date === now ? "due" : "upcoming");
 		}
 	}
 }

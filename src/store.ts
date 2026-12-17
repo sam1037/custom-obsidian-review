@@ -1,75 +1,57 @@
-import { App, TFile } from "obsidian";
-import { normalizeDate, normalizeDateList, today } from "./dates";
+import { App, TFile, getLinkpath, normalizePath } from "obsidian";
+import { NewReview, ReviewEntry, addReview, parseReviewLog } from "./reviewlog";
 
-export const REVIEW_KEY = "review";
-export const REVIEWED_KEY = "reviewed";
+/**
+ * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,
+ * resolves links, and writes changes through `vault.process`.
+ */
+export class ReviewStore {
+	/** Parsed entries from the last load. */
+	entries: ReviewEntry[] = [];
 
-export type Status = "overdue" | "due" | "upcoming" | "invalid";
+	constructor(
+		private app: App,
+		private configuredPath: () => string,
+	) {}
 
-export interface ScheduledReview {
-	file: TFile;
-	/** Normalised date, or null when status is "invalid". */
-	date: string | null;
-	/** The raw frontmatter value, shown for invalid entries. */
-	raw: unknown;
-	status: Status;
-}
-
-export interface ReviewedNote {
-	file: TFile;
-	/** All dates this note was reviewed, ascending. */
-	dates: string[];
-}
-
-export interface ReviewIndex {
-	scheduled: ScheduledReview[];
-	reviewed: ReviewedNote[];
-}
-
-/** Build the review list from frontmatter. The notes themselves are the source of truth. */
-export function collectReviews(app: App, now: string = today()): ReviewIndex {
-	const scheduled: ScheduledReview[] = [];
-	const reviewed: ReviewedNote[] = [];
-
-	for (const file of app.vault.getMarkdownFiles()) {
-		const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-		if (!fm) continue;
-
-		if (REVIEW_KEY in fm && fm[REVIEW_KEY] != null && fm[REVIEW_KEY] !== "") {
-			const raw: unknown = fm[REVIEW_KEY];
-			const date = normalizeDate(raw);
-			const status: Status =
-				date === null ? "invalid" : date < now ? "overdue" : date === now ? "due" : "upcoming";
-			scheduled.push({ file, date, raw, status });
-		}
-
-		const dates = normalizeDateList(fm[REVIEWED_KEY]).sort();
-		if (dates.length) reviewed.push({ file, dates });
+	get path(): string {
+		return normalizePath(this.configuredPath().trim() || "_review_later.md");
 	}
 
-	scheduled.sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.file.basename.localeCompare(b.file.basename));
-	reviewed.sort((a, b) => (b.dates[b.dates.length - 1] ?? "").localeCompare(a.dates[a.dates.length - 1] ?? ""));
-	return { scheduled, reviewed };
-}
+	file(): TFile | null {
+		const f = this.app.vault.getAbstractFileByPath(this.path);
+		return f instanceof TFile ? f : null;
+	}
 
-export function setReview(app: App, file: TFile, date: string): Promise<void> {
-	return app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-		fm[REVIEW_KEY] = date;
-	});
-}
+	/** The note a log target points at, or null if it doesn't resolve. */
+	resolveFile(target: string): TFile | null {
+		return this.app.metadataCache.getFirstLinkpathDest(getLinkpath(target), this.path);
+	}
 
-/** Append today to `reviewed` (deduped) and clear `review`. */
-export function markReviewed(app: App, file: TFile, on: string = today()): Promise<void> {
-	return app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-		const dates = normalizeDateList(fm[REVIEWED_KEY]);
-		if (!dates.includes(on)) dates.push(on);
-		fm[REVIEWED_KEY] = dates.sort();
-		delete fm[REVIEW_KEY];
-	});
-}
+	/** Re-read the log file and re-parse it. */
+	async load(): Promise<ReviewEntry[]> {
+		const file = this.file();
+		const text = file ? await this.app.vault.cachedRead(file) : "";
+		this.entries = parseReviewLog(text, (t) => this.resolveFile(t) !== null);
+		return this.entries;
+	}
 
-export function hasReview(app: App, file: TFile | null): boolean {
-	if (!file) return false;
-	const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-	return !!fm && fm[REVIEW_KEY] != null && fm[REVIEW_KEY] !== "";
+	/** Append a review, creating the log file on first use. */
+	async add(review: NewReview): Promise<void> {
+		const file = await this.ensureFile();
+		await this.app.vault.process(file, (text) => addReview(text, review));
+	}
+
+	/** Target text for linking `file` from the log file. */
+	linkTarget(file: TFile, subpath = ""): string {
+		return this.app.metadataCache.fileToLinktext(file, this.path, true) + subpath;
+	}
+
+	private async ensureFile(): Promise<TFile> {
+		const existing = this.file();
+		if (existing) return existing;
+		const folder = this.path.split("/").slice(0, -1).join("/");
+		if (folder && !this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
+		return this.app.vault.create(this.path, "");
+	}
 }

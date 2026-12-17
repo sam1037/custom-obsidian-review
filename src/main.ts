@@ -1,22 +1,26 @@
-import { App, Events, EventRef, Notice, Plugin, PluginSettingTab, Setting, TFile, debounce } from "obsidian";
+import { App, Events, EventRef, Notice, Plugin, PluginSettingTab, Setting, TAbstractFile, TFile, debounce } from "obsidian";
 import { today } from "./dates";
 import { DurationModal } from "./modal";
-import { collectReviews, hasReview, markReviewed, setReview } from "./store";
+import { dashboardGroups } from "./reviewlog";
+import { ReviewStore } from "./store";
 import { ReviewDashboardView, VIEW_TYPE } from "./view";
 import { registerReviewBlock } from "./codeblock";
 
 interface Settings {
+	/** Vault path of the review log file. */
+	reviewFilePath: string;
 	/** Toast when Obsidian starts and when the day rolls over. */
 	notifyOnStartup: boolean;
 	/** Override for the daily-note filename format; empty = use core Daily Notes setting. */
 	dailyNoteFormat: string;
 }
 
-const DEFAULTS: Settings = { notifyOnStartup: true, dailyNoteFormat: "" };
+const DEFAULTS: Settings = { reviewFilePath: "_review_later.md", notifyOnStartup: true, dailyNoteFormat: "" };
 const DAY_CHECK_MS = 10 * 60 * 1000;
 
 export default class ReviewLaterPlugin extends Plugin {
 	settings: Settings = DEFAULTS;
+	store = new ReviewStore(this.app, () => this.settings.reviewFilePath);
 	private events = new Events();
 	private lastDay = today();
 	private statusEl: HTMLElement | null = null;
@@ -33,14 +37,19 @@ export default class ReviewLaterPlugin extends Plugin {
 		this.addSettingTab(new ReviewLaterSettingTab(this.app, this));
 		this.addCommands();
 
-		// Keep views fresh whenever frontmatter or files change.
-		const changed = debounce(() => this.refresh(), 300, true);
-		this.registerEvent(this.app.metadataCache.on("changed", changed));
-		this.registerEvent(this.app.vault.on("delete", changed));
-		this.registerEvent(this.app.vault.on("rename", changed));
+		// Re-read the review log when it changes, and re-resolve links when the vault's links change.
+		const reload = debounce(() => void this.reload(), 300, true);
+		const ifLog = (f: TAbstractFile, oldPath?: string) => {
+			if (f.path === this.store.path || oldPath === this.store.path) reload();
+		};
+		this.registerEvent(this.app.vault.on("modify", ifLog));
+		this.registerEvent(this.app.vault.on("create", ifLog));
+		this.registerEvent(this.app.vault.on("delete", ifLog));
+		this.registerEvent(this.app.vault.on("rename", ifLog));
+		this.registerEvent(this.app.metadataCache.on("resolved", reload));
 
-		this.app.workspace.onLayoutReady(() => {
-			this.refresh();
+		this.app.workspace.onLayoutReady(async () => {
+			await this.reload();
 			if (this.settings.notifyOnStartup) this.notifyDue();
 		});
 
@@ -58,32 +67,12 @@ export default class ReviewLaterPlugin extends Plugin {
 
 	private addCommands(): void {
 		this.addCommand({
-			id: "set-review",
-			name: "Set review date…",
+			id: "review-note",
+			name: "Review this note…",
 			checkCallback: (checking) => {
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") return false;
-				if (!checking) this.promptSet(file);
-				return true;
-			},
-		});
-		this.addCommand({
-			id: "snooze-review",
-			name: "Snooze review…",
-			checkCallback: (checking) => {
-				const file = this.app.workspace.getActiveFile();
-				if (!file || !hasReview(this.app, file)) return false;
-				if (!checking) this.promptSnooze(file);
-				return true;
-			},
-		});
-		this.addCommand({
-			id: "mark-reviewed",
-			name: "Mark note as reviewed",
-			checkCallback: (checking) => {
-				const file = this.app.workspace.getActiveFile();
-				if (!file || file.extension !== "md") return false;
-				if (!checking) void this.markReviewed(file);
+				if (!checking) this.promptReview(file);
 				return true;
 			},
 		});
@@ -94,21 +83,18 @@ export default class ReviewLaterPlugin extends Plugin {
 		});
 	}
 
-	promptSet(file: TFile): void {
-		new DurationModal(this.app, `Review “${file.basename}” in…`, (date) => {
-			void setReview(this.app, file, date).then(() => new Notice(`Review set for ${date}`));
-		}).open();
-	}
-
-	promptSnooze(file: TFile): void {
-		new DurationModal(this.app, `Snooze “${file.basename}” until…`, (date) => {
-			void setReview(this.app, file, date).then(() => new Notice(`Snoozed to ${date}`));
-		}).open();
-	}
-
-	async markReviewed(file: TFile): Promise<void> {
-		await markReviewed(this.app, file);
-		new Notice(`Marked “${file.basename}” reviewed`);
+	promptReview(file: TFile): void {
+		new DurationModal(
+			this.app,
+			`Review “${file.basename}” in…`,
+			(due, why) => {
+				void this.store
+					.add({ target: this.store.linkTarget(file), due, why })
+					.then(() => new Notice(`Review set for ${due}`))
+					.catch((e: unknown) => new Notice(`Couldn't save review: ${String(e)}`));
+			},
+			true,
+		).open();
 	}
 
 	/** Subscribe to "the review list may have changed". */
@@ -116,24 +102,29 @@ export default class ReviewLaterPlugin extends Plugin {
 		return this.events.on("changed", cb);
 	}
 
+	private async reload(): Promise<void> {
+		await this.store.load();
+		this.refresh();
+	}
+
 	private refresh(): void {
 		this.events.trigger("changed");
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
 			if (leaf.view instanceof ReviewDashboardView) leaf.view.render();
 		}
-		const { scheduled } = collectReviews(this.app);
-		const due = scheduled.filter((r) => r.status === "overdue" || r.status === "due").length;
+		const g = dashboardGroups(this.store.entries, today());
+		const due = g.overdue.length + g.dueToday.length;
 		this.statusEl?.setText(due ? `${due} review${due > 1 ? "s" : ""} due` : "");
 	}
 
 	private notifyDue(): void {
-		const { scheduled } = collectReviews(this.app);
-		const overdue = scheduled.filter((r) => r.status === "overdue").length;
-		const due = scheduled.filter((r) => r.status === "due").length;
-		const invalid = scheduled.filter((r) => r.status === "invalid").length;
+		const g = dashboardGroups(this.store.entries, today());
+		const overdue = g.overdue.length;
+		const due = g.dueToday.length;
+		const invalid = g.invalid.length;
 		if (!overdue && !due && !invalid) return;
 
-		const parts = [due && `${due} due today`, overdue && `${overdue} overdue`, invalid && `${invalid} with invalid date`].filter(Boolean);
+		const parts = [due && `${due} due today`, overdue && `${overdue} overdue`, invalid && `${invalid} invalid`].filter(Boolean);
 		const notice = new Notice(`📅 Reviews: ${parts.join(", ")}. Click to open.`, 10000);
 		notice.noticeEl.addEventListener("click", () => void this.openDashboard());
 	}
@@ -161,6 +152,7 @@ export default class ReviewLaterPlugin extends Plugin {
 
 	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
+		await this.reload();
 	}
 }
 
@@ -175,6 +167,16 @@ class ReviewLaterSettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+
+		new Setting(containerEl)
+			.setName("Review file")
+			.setDesc("Vault path of the Markdown file that stores your reviews. Created on first use.")
+			.addText((t) =>
+				t.setPlaceholder(DEFAULTS.reviewFilePath).setValue(this.plugin.settings.reviewFilePath).onChange(async (v) => {
+					this.plugin.settings.reviewFilePath = v.trim() || DEFAULTS.reviewFilePath;
+					await this.plugin.saveSettings();
+				}),
+			);
 
 		new Setting(containerEl)
 			.setName("Notify when reviews are due")

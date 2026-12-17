@@ -1,15 +1,16 @@
 import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
-import { collectReviews, ScheduledReview, Status } from "./store";
-import { renderCompletedRow, renderScheduledRow } from "./ui";
+import { today } from "./dates";
+import { DashboardGroups, ReviewEntry, dashboardGroups } from "./reviewlog";
+import { RowStatus, renderCompletedRow, renderScheduledRow } from "./ui";
 
 export const VIEW_TYPE = "review-later-dashboard";
 
-const SECTIONS: { status: Status; title: string }[] = [
-	{ status: "overdue", title: "Overdue" },
-	{ status: "due", title: "Due today" },
-	{ status: "invalid", title: "Invalid date" },
-	{ status: "upcoming", title: "Upcoming" },
+const SECTIONS: { key: Exclude<keyof DashboardGroups, "completed">; status: RowStatus; title: string }[] = [
+	{ key: "overdue", status: "overdue", title: "Overdue" },
+	{ key: "dueToday", status: "due", title: "Due today" },
+	{ key: "upcoming", status: "upcoming", title: "Upcoming" },
+	{ key: "invalid", status: "invalid", title: "Invalid" },
 ];
 
 const COMPLETED_LIMIT = 30;
@@ -45,21 +46,23 @@ export class ReviewDashboardView extends ItemView {
 		const page = root.createDiv({ cls: "review-later-page" });
 		page.createEl("h2", { cls: "review-later-heading", text: "Reviews" });
 
-		const { scheduled, reviewed } = collectReviews(this.app);
-		const by = (s: Status) => scheduled.filter((r) => r.status === s);
+		const groups = dashboardGroups(this.plugin.store.entries, today());
 
 		// Like TickTick: empty sections are hidden entirely.
-		for (const { status, title } of SECTIONS) {
-			const items = by(status);
+		for (const { key, status, title } of SECTIONS) {
+			const items = groups[key];
 			if (!items.length) continue;
 			this.section(page, title, items.length, (list) => {
-				items.forEach((i: ScheduledReview) => renderScheduledRow(this.plugin, list, i));
+				items.forEach((e: ReviewEntry) => renderScheduledRow(this.plugin, list, e, status));
 			});
 		}
-		if (!scheduled.length) page.createDiv({ cls: "review-later-empty", text: "No reviews scheduled. Run “Set review date…” on a note." });
+		if (!this.plugin.store.entries.length) {
+			page.createDiv({ cls: "review-later-empty", text: "No reviews yet. Run “Review this note…” on a note." });
+		}
 
-		if (reviewed.length) this.section(page, "Completed", reviewed.length, (list) => {
-			for (const r of reviewed.slice(0, COMPLETED_LIMIT)) renderCompletedRow(this.plugin, list, r.file, r.dates);
+		const { completed } = groups;
+		if (completed.length) this.section(page, "Completed", completed.length, (list) => {
+			for (const e of completed.slice(0, COMPLETED_LIMIT)) renderCompletedRow(this.plugin, list, e);
 		}, true);
 	}
 

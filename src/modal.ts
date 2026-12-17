@@ -6,11 +6,13 @@ const PRESETS = ["1d", "1w", "1m", "3m", "6m", "1y"];
 /** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "2027-06-01"). */
 export class DurationModal extends Modal {
 	private submitted = false;
+	private whyInput: HTMLInputElement | null = null;
 
 	constructor(
 		app: App,
 		private heading: string,
-		private onPick: (date: string) => void,
+		private onPick: (date: string, why: string) => void,
+		private askWhy = false,
 	) {
 		super(app);
 	}
@@ -45,6 +47,20 @@ export class DurationModal extends Modal {
 			}
 		});
 
+		if (this.askWhy) {
+			this.whyInput = contentEl.createEl("input", {
+				type: "text",
+				placeholder: "Why? (optional)",
+				cls: "review-later-input review-later-why-input",
+			});
+			this.whyInput.addEventListener("keydown", (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					this.submit(input.value);
+				}
+			});
+		}
+
 		const footer = contentEl.createDiv({ cls: "review-later-footer" });
 		const ok = footer.createEl("button", { text: "Set", cls: "mod-cta" });
 		ok.onclick = () => this.submit(input.value);
@@ -57,7 +73,7 @@ export class DurationModal extends Modal {
 		if (!date || this.submitted) return;
 		this.submitted = true;
 		this.close();
-		this.onPick(date);
+		this.onPick(date, this.whyInput?.value.trim() ?? "");
 	}
 
 	onClose(): void {

@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { HEADER, addReview, dashboardGroups, itemsForDate, parseReviewLog } from "./reviewlog";
+
+const TODAY = "2026-12-18";
+const allResolve = () => true;
+
+const FILE = [
+	HEADER,
+	"",
+	"- [ ] [[waymo]] due:: 2025-05-23",
+	"Some free text the user wrote.",
+	"- [ ] [[MBA purchase]] was it worth it? due:: 2027-03-15",
+	"- [x] [[money MOC#^u26z1gy]] due:: 2025-06-02 done:: 2025-06-04",
+	"- [ ] [[url shortener#Lessons learnt]] due:: 2026-12-18",
+	"",
+].join("\n");
+
+describe("parsing", () => {
+	it("an open line yields its target, kind, due date and why", () => {
+		const [, mba] = parseReviewLog(FILE, allResolve);
+		expect(mba).toMatchObject({
+			target: "MBA purchase",
+			kind: "note",
+			why: "was it worth it?",
+			due: "2027-03-15",
+			done: null,
+			isDone: false,
+			invalid: null,
+		});
+	});
+
+	it("an open line without why has an empty why", () => {
+		expect(parseReviewLog(FILE, allResolve)[0]).toMatchObject({ target: "waymo", why: "", due: "2025-05-23" });
+	});
+
+	it("a done line yields both due and done dates", () => {
+		const done = parseReviewLog(FILE, allResolve)[2];
+		expect(done).toMatchObject({ target: "money MOC#^u26z1gy", kind: "block", due: "2025-06-02", done: "2025-06-04", isDone: true });
+	});
+
+	it("recognises heading targets", () => {
+		expect(parseReviewLog(FILE, allResolve)[3]).toMatchObject({ target: "url shortener#Lessons learnt", kind: "heading" });
+	});
+
+	it("ignores non-review lines", () => {
+		expect(parseReviewLog(FILE, allResolve)).toHaveLength(4);
+	});
+
+	it("a hand-ticked line without done:: counts as done on its due date", () => {
+		const [e] = parseReviewLog("- [x] [[a]] due:: 2026-01-02", allResolve);
+		expect(e).toMatchObject({ isDone: true, done: "2026-01-02", invalid: null });
+	});
+
+	it("a missing due date makes the line invalid with a reason", () => {
+		const [e] = parseReviewLog("- [ ] [[a]] no date here", allResolve);
+		expect(e?.invalid).toMatch(/due/i);
+		expect(e?.due).toBeNull();
+	});
+
+	it.each(["2026-13-01", "2026-02-30", "soon", "18-12-26"])("an unreadable due date (%s) makes the line invalid", (d) => {
+		const [e] = parseReviewLog(`- [ ] [[a]] due:: ${d}`, allResolve);
+		expect(e?.invalid).toContain(d);
+		expect(e?.due).toBeNull();
+	});
+
+	it("an unresolved link makes the line invalid with a reason", () => {
+		const [e] = parseReviewLog("- [ ] [[gone]] due:: 2027-01-01", (t) => t !== "gone");
+		expect(e?.invalid).toMatch(/gone/);
+		expect(e?.due).toBe("2027-01-01");
+	});
+
+	it("a checkbox line without a link is invalid, not dropped", () => {
+		const [e] = parseReviewLog("- [ ] buy milk due:: 2027-01-01", allResolve);
+		expect(e?.invalid).toMatch(/link/i);
+	});
+
+	it("uses the link target, not its alias", () => {
+		const [e] = parseReviewLog("- [ ] [[notes/a|Alias]] due:: 2027-01-01", allResolve);
+		expect(e?.target).toBe("notes/a");
+	});
+});
+
+describe("dashboard groups", () => {
+	const groups = () =>
+		dashboardGroups(
+			parseReviewLog(
+				[
+					"- [ ] [[late2]] due:: 2026-12-10",
+					"- [ ] [[later]] due:: 2027-02-01",
+					"- [ ] [[late1]] due:: 2026-11-01",
+					"- [x] [[old]] due:: 2026-01-01 done:: 2026-01-05",
+					"- [ ] [[today]] due:: 2026-12-18",
+					"- [ ] [[soon]] due:: 2026-12-19",
+					"- [ ] [[broken]] due:: never",
+					"- [x] [[recent]] due:: 2026-12-01 done:: 2026-12-17",
+				].join("\n"),
+				allResolve,
+			),
+			TODAY,
+		);
+	const targets = (xs: { target: string }[]) => xs.map((x) => x.target);
+
+	it("puts open reviews due before today in overdue, oldest first", () => {
+		expect(targets(groups().overdue)).toEqual(["late1", "late2"]);
+	});
+	it("puts open reviews due today in due today", () => {
+		expect(targets(groups().dueToday)).toEqual(["today"]);
+	});
+	it("puts open reviews due after today in upcoming, soonest first", () => {
+		expect(targets(groups().upcoming)).toEqual(["soon", "later"]);
+	});
+	it("puts invalid lines in invalid", () => {
+		expect(targets(groups().invalid)).toEqual(["broken"]);
+	});
+	it("puts done reviews in completed, most recently done first", () => {
+		expect(targets(groups().completed)).toEqual(["recent", "old"]);
+	});
+});
+
+describe("items for a date", () => {
+	it("returns open and done items due on that date, without overdue ones", () => {
+		const entries = parseReviewLog(
+			[
+				"- [ ] [[a]] due:: 2026-12-18",
+				"- [ ] [[overdue]] due:: 2026-12-01",
+				"- [x] [[b]] due:: 2026-12-18 done:: 2026-12-20",
+				"- [ ] [[c]] due:: 2026-12-19",
+			].join("\n"),
+			allResolve,
+		);
+		expect(itemsForDate(entries, "2026-12-18").map((e) => e.target)).toEqual(["a", "b"]);
+	});
+});
+
+describe("add", () => {
+	it("creates the header in an empty file", () => {
+		expect(addReview("", { target: "waymo", due: "2027-01-01" })).toBe(`${HEADER}\n- [ ] [[waymo]] due:: 2027-01-01\n`);
+	});
+
+	it("writes the why between the link and due::", () => {
+		expect(addReview("", { target: "MBA", why: "worth it?", due: "2027-01-01" })).toContain("- [ ] [[MBA]] worth it? due:: 2027-01-01\n");
+	});
+
+	it("appends at the end and preserves every other line byte-for-byte", () => {
+		const out = addReview(FILE, { target: "new", due: "2027-01-01" });
+		expect(out).toBe(`${FILE}- [ ] [[new]] due:: 2027-01-01\n`);
+	});
+
+	it("adds a newline first when the file doesn't end with one", () => {
+		expect(addReview("x\r\ny", { target: "n", due: "2027-01-01" })).toBe("x\r\ny\n- [ ] [[n]] due:: 2027-01-01\n");
+	});
+
+	it("allows duplicates of the same target", () => {
+		let text = addReview("", { target: "a", due: "2027-01-01" });
+		text = addReview(text, { target: "a", due: "2027-01-01" });
+		expect(parseReviewLog(text, allResolve).filter((e) => e.target === "a")).toHaveLength(2);
+	});
+
+	it("produces a line that parses back to the same review", () => {
+		const text = addReview("", { target: "note#^abc", why: "  multi\nline  ", due: "2027-01-01" });
+		expect(parseReviewLog(text, allResolve)).toEqual([
+			expect.objectContaining({ target: "note#^abc", kind: "block", why: "multi line", due: "2027-01-01", isDone: false, invalid: null }),
+		]);
+	});
+});

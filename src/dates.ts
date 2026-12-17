@@ -8,9 +8,8 @@ export function today(): string {
 }
 
 /**
- * Normalise a frontmatter value into YYYY-MM-DD, or null if it isn't a valid date.
- * Accepts quoted/unquoted dates, Date objects, and datetimes (time part ignored),
- * so formatting tools like Linter can't break it.
+ * Normalise a date value into YYYY-MM-DD, or null if it isn't a valid date.
+ * Accepts date strings, Date objects, and datetimes (time part ignored).
  */
 export function normalizeDate(value: unknown): string | null {
 	if (value instanceof Date) {
@@ -19,12 +18,6 @@ export function normalizeDate(value: unknown): string | null {
 	if (typeof value !== "string") return null;
 	const m = moment(value.trim().slice(0, 10), ISO, true);
 	return m.isValid() ? m.format(ISO) : null;
-}
-
-/** Turn a frontmatter value that may be a single date or a list into normalised dates. */
-export function normalizeDateList(value: unknown): string[] {
-	const raw = Array.isArray(value) ? value : value == null ? [] : [value];
-	return raw.map(normalizeDate).filter((d): d is string => d !== null);
 }
 
 const UNITS = { d: "days", w: "weeks", m: "months", y: "years" } as const;
