@@ -1,4 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath } from "obsidian";
+import { DailyNote, ImportPlan, planImport } from "./importplan";
 import { NewReview, ReviewEntry, addReview, completeReview, parseReviewLog, snoozeReview } from "./reviewlog";
 
 /**
@@ -68,6 +69,14 @@ export class ReviewStore {
 			return next;
 		});
 		return changed;
+	}
+
+	/** Import old Review plugin lines from these daily notes into the log; returns what was done. */
+	async importOld(notes: DailyNote[]): Promise<ImportPlan> {
+		const file = await this.ensureFile();
+		let plan: ImportPlan = { alreadyImported: 0, newCount: 0, text: "" };
+		await this.app.vault.process(file, (text) => (plan = planImport(text, notes)).text);
+		return plan;
 	}
 
 	/** Target text for linking `file` from the log file. */
