@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HEADER, addReview, dashboardGroups, itemsForDate, parseReviewLog } from "./reviewlog";
+import { HEADER, addReview, dashboardGroups, itemsForDate, parseReviewLog, reviewCounts } from "./reviewlog";
 
 const TODAY = "2026-12-18";
 const allResolve = () => true;
@@ -133,6 +133,37 @@ describe("dashboard groups", () => {
 	});
 	it("puts done reviews in completed, most recently done first", () => {
 		expect(targets(groups().completed)).toEqual(["recent", "old"]);
+	});
+});
+
+describe("counts for notices and the status bar", () => {
+	const file = [
+		HEADER,
+		"- [ ] [[a]] due:: 2026-12-01",
+		"- [ ] [[b]] due:: 2026-12-17",
+		"- [ ] [[c]] due:: 2026-12-18",
+		"- [ ] [[d]] due:: 2026-12-19",
+		"- [x] [[e]] due:: 2026-12-18 done:: 2026-12-18",
+		"- [x] [[f]] due:: 2026-11-01",
+		"- [ ] [[gone]] due:: 2026-12-18",
+		"- [ ] [[g]] due:: someday",
+	].join("\n");
+	const counts = reviewCounts(parseReviewLog(file, (t) => t !== "gone"), TODAY);
+
+	it("counts open reviews due today, not done or invalid ones", () => {
+		expect(counts.dueToday).toBe(1);
+	});
+	it("counts open reviews due before today as overdue", () => {
+		expect(counts.overdue).toBe(2);
+	});
+	it("counts invalid lines", () => {
+		expect(counts.invalid).toBe(2);
+	});
+	it("the status-bar count is due today plus overdue", () => {
+		expect(counts.due).toBe(3);
+	});
+	it("an empty log has nothing to count", () => {
+		expect(reviewCounts(parseReviewLog("", allResolve), TODAY)).toEqual({ dueToday: 0, overdue: 0, due: 0, invalid: 0 });
 	});
 });
 
