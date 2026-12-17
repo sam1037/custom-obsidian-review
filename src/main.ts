@@ -1,7 +1,7 @@
 import { App, Events, EventRef, Notice, Plugin, PluginSettingTab, Setting, TAbstractFile, TFile, debounce } from "obsidian";
 import { today } from "./dates";
 import { DurationModal } from "./modal";
-import { dashboardGroups } from "./reviewlog";
+import { reviewCounts } from "./reviewlog";
 import { ReviewStore } from "./store";
 import { ReviewDashboardView, VIEW_TYPE } from "./view";
 import { registerReviewBlock } from "./codeblock";
@@ -112,16 +112,12 @@ export default class ReviewLaterPlugin extends Plugin {
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
 			if (leaf.view instanceof ReviewDashboardView) leaf.view.render();
 		}
-		const g = dashboardGroups(this.store.entries, today());
-		const due = g.overdue.length + g.dueToday.length;
+		const { due } = reviewCounts(this.store.entries, today());
 		this.statusEl?.setText(due ? `${due} review${due > 1 ? "s" : ""} due` : "");
 	}
 
 	private notifyDue(): void {
-		const g = dashboardGroups(this.store.entries, today());
-		const overdue = g.overdue.length;
-		const due = g.dueToday.length;
-		const invalid = g.invalid.length;
+		const { dueToday: due, overdue, invalid } = reviewCounts(this.store.entries, today());
 		if (!overdue && !due && !invalid) return;
 
 		const parts = [due && `${due} due today`, overdue && `${overdue} overdue`, invalid && `${invalid} invalid`].filter(Boolean);
