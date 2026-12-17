@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDateInput } from "./dateInput";
+import { parseDateInput } from "./reviewlog";
 
 // Friday 18 December 2026.
 const TODAY = "2026-12-18";

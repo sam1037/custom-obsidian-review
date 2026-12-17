@@ -1,6 +1,6 @@
 import { App, Modal, moment } from "obsidian";
-import { DateInputResult, parseDateInput } from "./dateInput";
-import { relativeLabel, today } from "./dates";
+import { DateInputResult, parseDateInput } from "./reviewlog";
+import { dueLabel, today } from "./dates";
 
 /** Resolve picker input against today, using the locale's week start. */
 function resolve(value: string): DateInputResult {
@@ -15,8 +15,13 @@ const ERRORS = {
 
 const PRESETS = ["1d", "1w", "1m", "3m", "6m", "1y"];
 
+export interface DatePickerOptions {
+	/** Also ask "Why?" (optional free text). */
+	askWhy?: boolean;
+}
+
 /** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "next friday", "2027-06-01"). */
-export class DurationModal extends Modal {
+export class DatePickerModal extends Modal {
 	private submitted = false;
 	private whyInput: HTMLInputElement | null = null;
 
@@ -24,7 +29,7 @@ export class DurationModal extends Modal {
 		app: App,
 		private heading: string,
 		private onPick: (date: string, why: string) => void,
-		private askWhy = false,
+		private options: DatePickerOptions = {},
 	) {
 		super(app);
 	}
@@ -48,7 +53,7 @@ export class DurationModal extends Modal {
 		const preview = contentEl.createDiv({ cls: "review-later-preview" });
 		const update = () => {
 			const r = resolve(input.value);
-			preview.setText(r.ok ? `${r.date} (${relativeLabel(r.date)})` : ERRORS[r.reason]);
+			preview.setText(r.ok ? `${r.date} (${dueLabel(r.date)})` : ERRORS[r.reason]);
 			preview.toggleClass("is-invalid", !r.ok && r.reason !== "empty");
 		};
 		input.addEventListener("input", update);
@@ -59,7 +64,7 @@ export class DurationModal extends Modal {
 			}
 		});
 
-		if (this.askWhy) {
+		if (this.options.askWhy) {
 			this.whyInput = contentEl.createEl("input", {
 				type: "text",
 				placeholder: "Why? (optional)",

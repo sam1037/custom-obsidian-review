@@ -1,19 +1,17 @@
 import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { today } from "./dates";
-import { DashboardGroups, ReviewEntry, dashboardGroups } from "./reviewlog";
-import { RowStatus, renderCompletedRow, renderScheduledRow } from "./ui";
+import { ReviewStatus, dashboardGroups } from "./reviewlog";
+import { renderRow } from "./ui";
 
 export const VIEW_TYPE = "review-later-dashboard";
 
-const SECTIONS: { key: Exclude<keyof DashboardGroups, "completed">; status: RowStatus; title: string }[] = [
-	{ key: "overdue", status: "overdue", title: "Overdue" },
-	{ key: "dueToday", status: "due", title: "Due today" },
-	{ key: "upcoming", status: "upcoming", title: "Upcoming" },
-	{ key: "invalid", status: "invalid", title: "Invalid" },
+const SECTIONS: { status: Exclude<ReviewStatus, "completed">; title: string }[] = [
+	{ status: "overdue", title: "Overdue" },
+	{ status: "dueToday", title: "Due today" },
+	{ status: "upcoming", title: "Upcoming" },
+	{ status: "invalid", title: "Invalid" },
 ];
-
-const COMPLETED_LIMIT = 30;
 
 export class ReviewDashboardView extends ItemView {
 	constructor(
@@ -49,11 +47,11 @@ export class ReviewDashboardView extends ItemView {
 		const groups = dashboardGroups(this.plugin.store.entries, today());
 
 		// Like TickTick: empty sections are hidden entirely.
-		for (const { key, status, title } of SECTIONS) {
-			const items = groups[key];
+		for (const { status, title } of SECTIONS) {
+			const items = groups[status];
 			if (!items.length) continue;
 			this.section(page, title, items.length, (list) => {
-				items.forEach((e: ReviewEntry) => renderScheduledRow(this.plugin, list, e, status));
+				for (const e of items) renderRow(this.plugin, list, e, status);
 			});
 		}
 		if (!this.plugin.store.entries.length) {
@@ -62,7 +60,7 @@ export class ReviewDashboardView extends ItemView {
 
 		const { completed } = groups;
 		if (completed.length) this.section(page, "Completed", completed.length, (list) => {
-			for (const e of completed.slice(0, COMPLETED_LIMIT)) renderCompletedRow(this.plugin, list, e);
+			for (const e of completed) renderRow(this.plugin, list, e, "completed");
 		}, true);
 	}
 

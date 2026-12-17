@@ -70,6 +70,11 @@ function parseExact(text: string): Day | null | undefined {
 	return parseIso(text);
 }
 
+/** Whether `text` is a real calendar date written as YYYY-MM-DD. */
+export function isIsoDate(text: string): boolean {
+	return parseIso(text) !== null;
+}
+
 function parseIso(text: string): Day | null {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
 	if (!match) return null;

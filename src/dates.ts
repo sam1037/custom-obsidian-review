@@ -7,11 +7,24 @@ export function today(): string {
 	return moment().format(ISO);
 }
 
-/** "in 3 days", "today", "5 days ago" style label. */
-export function relativeLabel(date: string, from: string = today()): string {
-	const diff = moment(date, ISO).diff(moment(from, ISO), "days");
-	if (diff === 0) return "today";
-	if (diff === 1) return "tomorrow";
-	if (diff === -1) return "yesterday";
-	return diff > 0 ? `in ${diff} days` : `${-diff} days ago`;
+/** Whole days from `from` to `to` (negative when `to` is earlier). */
+function daysBetween(from: string, to: string): number {
+	return moment(to, ISO).diff(moment(from, ISO), "days");
+}
+
+/** TickTick-style due label: "Today", "Tomorrow", "3 Days Left", "1 Day Overdue". */
+export function dueLabel(date: string, from: string = today()): string {
+	const diff = daysBetween(from, date);
+	if (diff === 0) return "Today";
+	if (diff === 1) return "Tomorrow";
+	const n = Math.abs(diff);
+	return `${n} Day${n === 1 ? "" : "s"} ${diff > 0 ? "Left" : "Overdue"}`;
+}
+
+/** "Reviewed 3 days ago" style label for completed items: "Today", "Yesterday", "3 Days Ago". */
+export function sinceLabel(date: string, from: string = today()): string {
+	const diff = daysBetween(date, from);
+	if (diff === 0) return "Today";
+	if (diff === 1) return "Yesterday";
+	return `${diff} Days Ago`;
 }

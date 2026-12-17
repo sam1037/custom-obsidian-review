@@ -1,8 +1,8 @@
 import { MarkdownPostProcessorContext, MarkdownRenderChild, moment } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { ISO, today } from "./dates";
-import { itemsForDate } from "./reviewlog";
-import { renderCompletedRow, renderScheduledRow } from "./ui";
+import { itemsForDate, statusOf } from "./reviewlog";
+import { renderRow } from "./ui";
 
 /**
  * ```review``` block for the daily note template: the reviews due on the note's date,
@@ -26,7 +26,7 @@ class ReviewBlock extends MarkdownRenderChild {
 
 	onload(): void {
 		this.render();
-		this.registerEvent(this.plugin.onIndexChanged(() => this.render()));
+		this.registerEvent(this.plugin.onReviewsChanged(() => this.render()));
 	}
 
 	private noteDate(): string {
@@ -46,10 +46,6 @@ class ReviewBlock extends MarkdownRenderChild {
 		el.createDiv({ cls: "review-later-block-title", text: `Reviews (${items.length})` });
 		const list = el.createDiv({ cls: "review-later-list" });
 		if (!items.length) list.createDiv({ cls: "review-later-empty", text: "No reviews due this day" });
-		for (const e of items) {
-			if (e.invalid) renderScheduledRow(this.plugin, list, e, "invalid");
-			else if (e.isDone) renderCompletedRow(this.plugin, list, e);
-			else renderScheduledRow(this.plugin, list, e, date < now ? "overdue" : date === now ? "due" : "upcoming");
-		}
+		for (const e of items) renderRow(this.plugin, list, e, statusOf(e, now));
 	}
 }

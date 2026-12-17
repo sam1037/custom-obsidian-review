@@ -1,6 +1,6 @@
 import { App, Events, EventRef, Notice, Plugin, PluginSettingTab, Setting, TAbstractFile, TFile, debounce } from "obsidian";
 import { today } from "./dates";
-import { DurationModal } from "./modal";
+import { DatePickerModal } from "./modal";
 import { reviewCounts } from "./reviewlog";
 import { ReviewStore } from "./store";
 import { ReviewDashboardView, VIEW_TYPE } from "./view";
@@ -13,12 +13,12 @@ interface Settings {
 	/** Vault path of the review log file. */
 	reviewFilePath: string;
 	/** Toast when Obsidian starts and when the day rolls over. */
-	notifyOnStartup: boolean;
+	notifyWhenDue: boolean;
 	/** Override for the daily-note filename format; empty = use core Daily Notes setting. */
 	dailyNoteFormat: string;
 }
 
-const DEFAULTS: Settings = { reviewFilePath: "_review_later.md", notifyOnStartup: true, dailyNoteFormat: "" };
+const DEFAULTS: Settings = { reviewFilePath: "_review_later.md", notifyWhenDue: true, dailyNoteFormat: "" };
 const DAY_CHECK_MS = 10 * 60 * 1000;
 
 export default class ReviewLaterPlugin extends Plugin {
@@ -29,7 +29,11 @@ export default class ReviewLaterPlugin extends Plugin {
 	private statusEl: HTMLElement | null = null;
 
 	async onload(): Promise<void> {
-		this.settings = Object.assign({}, DEFAULTS, (await this.loadData()) as Partial<Settings>);
+		const saved = ((await this.loadData()) ?? {}) as Partial<Settings> & { notifyOnStartup?: boolean };
+		// Settings saved before the rename used notifyOnStartup.
+		if (saved.notifyWhenDue === undefined && saved.notifyOnStartup !== undefined) saved.notifyWhenDue = saved.notifyOnStartup;
+		delete saved.notifyOnStartup;
+		this.settings = Object.assign({}, DEFAULTS, saved);
 
 		this.registerView(VIEW_TYPE, (leaf) => new ReviewDashboardView(leaf, this));
 		registerReviewBlock(this);
@@ -53,7 +57,7 @@ export default class ReviewLaterPlugin extends Plugin {
 
 		this.app.workspace.onLayoutReady(async () => {
 			await this.reload();
-			if (this.settings.notifyOnStartup) this.notifyDue();
+			if (this.settings.notifyWhenDue) this.notifyDue();
 		});
 
 		// Day rollover while Obsidian stays open: refresh and toast once.
@@ -63,7 +67,7 @@ export default class ReviewLaterPlugin extends Plugin {
 				if (d === this.lastDay) return;
 				this.lastDay = d;
 				this.refresh();
-				if (this.settings.notifyOnStartup) this.notifyDue();
+				if (this.settings.notifyWhenDue) this.notifyDue();
 			}, DAY_CHECK_MS),
 		);
 	}
@@ -91,8 +95,14 @@ export default class ReviewLaterPlugin extends Plugin {
 					new Notice("Move to a line of text to review its block.");
 					return true;
 				}
-				this.promptReview(file, block.subpath, block.label, () => {
-					if (block.addId && !block.addId()) throw new Error("the block's line has changed");
+				const { newId } = block;
+				this.promptReview(file, {
+					subpath: block.subpath,
+					label: block.label,
+					beforeSave: () => {
+						if (newId && !newId.add()) throw new Error("the block's line has changed");
+					},
+					onSaveFailed: () => newId?.remove(),
 				});
 				return true;
 			},
@@ -109,7 +119,7 @@ export default class ReviewLaterPlugin extends Plugin {
 					new Notice("No heading above this line.");
 					return true;
 				}
-				this.promptReview(file, heading.subpath, heading.label);
+				this.promptReview(file, { subpath: heading.subpath, label: heading.label });
 				return true;
 			},
 		});
@@ -132,26 +142,35 @@ export default class ReviewLaterPlugin extends Plugin {
 
 	/**
 	 * Ask for a date, then schedule a review of `file` (or of a block or heading in it, via `subpath`).
-	 * `beforeSave` runs once the date is picked, e.g. to write a new block ID into the note.
+	 * `beforeSave` runs once the date is picked, e.g. to write a new block ID into the note;
+	 * `onSaveFailed` runs if the review then can't be saved, e.g. to take that ID out again.
 	 */
-	promptReview(file: TFile, subpath = "", label = file.basename, beforeSave?: () => void): void {
-		new DurationModal(
+	promptReview(file: TFile, options: { subpath?: string; label?: string; beforeSave?: () => void; onSaveFailed?: () => void } = {}): void {
+		const { subpath = "", label = file.basename, beforeSave, onSaveFailed } = options;
+		new DatePickerModal(
 			this.app,
 			`Review “${label}” in…`,
 			(due, why) => {
+				let prepared = false;
 				void Promise.resolve()
-					.then(() => beforeSave?.())
+					.then(() => {
+						beforeSave?.();
+						prepared = true;
+					})
 					.then(() => this.store.add({ target: this.store.linkTarget(file, subpath), due, why }))
 					.then(() => new Notice(`Review set for ${due}`))
-					.catch((e: unknown) => new Notice(`Couldn't save review: ${String(e)}`));
+					.catch((e: unknown) => {
+						if (prepared) onSaveFailed?.();
+						new Notice(`Couldn't save review: ${String(e)}`);
+					});
 			},
-			true,
+			{ askWhy: true },
 		).open();
 	}
 
 	/** Subscribe to "the review list may have changed". */
-	onIndexChanged(cb: () => void): EventRef {
-		return this.events.on("changed", cb);
+	onReviewsChanged(cb: () => void): EventRef {
+		return this.events.on("reviews-changed", cb);
 	}
 
 	private async reload(): Promise<void> {
@@ -160,12 +179,12 @@ export default class ReviewLaterPlugin extends Plugin {
 	}
 
 	private refresh(): void {
-		this.events.trigger("changed");
+		this.events.trigger("reviews-changed");
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
 			if (leaf.view instanceof ReviewDashboardView) leaf.view.render();
 		}
 		const { due } = reviewCounts(this.store.entries, today());
-		this.statusEl?.setText(due ? `${due} review${due > 1 ? "s" : ""} due` : "");
+		this.statusEl?.setText(`${due} review${due === 1 ? "" : "s"} due`);
 	}
 
 	private notifyDue(): void {
@@ -230,8 +249,8 @@ class ReviewLaterSettingTab extends PluginSettingTab {
 			.setName("Notify when reviews are due")
 			.setDesc("Show a notice on startup and when the day changes.")
 			.addToggle((t) =>
-				t.setValue(this.plugin.settings.notifyOnStartup).onChange(async (v) => {
-					this.plugin.settings.notifyOnStartup = v;
+				t.setValue(this.plugin.settings.notifyWhenDue).onChange(async (v) => {
+					this.plugin.settings.notifyWhenDue = v;
 					await this.plugin.saveSettings();
 				}),
 			);

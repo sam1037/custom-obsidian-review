@@ -1,6 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
-import { DailyNote, ImportPlan, planImport } from "./importplan";
-import { NewReview, ReviewEntry, addReview, completeReview, openReviewsForNote, parseReviewLog, snoozeReview } from "./reviewlog";
+import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewEntry, ReviewRef, planImport, addReview, completeReview, openReviewsForNote, parseReviewLog, snoozeReview } from "./reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,
@@ -61,32 +60,26 @@ export class ReviewStore {
 		await this.app.vault.process(file, (text) => addReview(text, review));
 	}
 
-	/** Mark a review done today. */
-	async complete(entry: ReviewEntry, today: string): Promise<boolean> {
-		return this.change(entry, (text) => completeReview(text, entry.line, today));
+	/** Mark a review done today. Returns why it didn't, or null when it did. */
+	async complete(entry: ReviewRef, today: string): Promise<ChangeResult["error"]> {
+		return this.change((text) => completeReview(text, entry, today));
 	}
 
-	/** Move a review to a new due date (also repairs an invalid line). */
-	async snooze(entry: ReviewEntry, due: string): Promise<boolean> {
-		return this.change(entry, (text) => snoozeReview(text, entry.line, due));
+	/** Move a review to a new due date (also repairs an invalid line). Returns why it didn't, or null when it did. */
+	async snooze(entry: ReviewRef, due: string): Promise<ChangeResult["error"]> {
+		return this.change((text) => snoozeReview(text, entry, due));
 	}
 
-	/**
-	 * Rewrite the entry's line, but only if that line still holds the same review;
-	 * the file may have been edited since it was last parsed. Returns whether it changed.
-	 */
-	private async change(entry: ReviewEntry, apply: (text: string) => string): Promise<boolean> {
+	private async change(apply: (text: string) => ChangeResult): Promise<ChangeResult["error"]> {
 		const file = this.file();
-		if (!file) return false;
-		let changed = false;
+		if (!file) return "changed";
+		let error: ChangeResult["error"] = null;
 		await this.app.vault.process(file, (text) => {
-			const current = parseReviewLog(text, () => true).find((e) => e.line === entry.line);
-			if (current?.target !== entry.target) return text;
-			const next = apply(text);
-			changed = next !== text;
-			return next;
+			const result = apply(text);
+			error = result.error;
+			return result.text;
 		});
-		return changed;
+		return error;
 	}
 
 	/** Import old Review plugin lines from these daily notes into the log; returns what was done. */

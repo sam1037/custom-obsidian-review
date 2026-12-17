@@ -47,11 +47,19 @@ export function headingAtCursor(editor: Editor): EditorTarget | null {
 	return null;
 }
 
+/** How to write a new block ID into the note, and take it out again if the review can't be saved. */
+export interface NewBlockId {
+	/** Write the ID at the end of the block; false if the block's line can't be found any more. */
+	add: () => boolean;
+	/** Remove the ID written by `add`, if it's still there. */
+	remove: () => void;
+}
+
 /**
- * The block under the cursor. Returns its existing ID, or a new one plus a function that writes it
- * to the end of the block (call it only once the review is confirmed). Null on a blank, heading or code line.
+ * The block under the cursor. Returns its existing ID, or a new one plus functions that write it
+ * to the end of the block (call only once the review is confirmed) and undo that. Null on a blank, heading or code line.
  */
-export function blockAtCursor(editor: Editor): (EditorTarget & { addId: (() => boolean) | null }) | null {
+export function blockAtCursor(editor: Editor): (EditorTarget & { newId: NewBlockId | null }) | null {
 	const start = editor.getCursor().line;
 	const line = editor.getLine(start);
 	if (!line.trim() || HEADING.test(line) || fencedLines(editor, start).has(start)) return null;
@@ -69,10 +77,10 @@ export function blockAtCursor(editor: Editor): (EditorTarget & { addId: (() => b
 	const label = line.trim().slice(0, 40);
 
 	const existing = BLOCK_ID.exec(endText)?.[1];
-	if (existing) return { subpath: `#^${existing}`, label, addId: null };
+	if (existing) return { subpath: `#^${existing}`, label, newId: null };
 
 	const id = newBlockId(editor.getValue());
-	const addId = () => {
+	const add = () => {
 		// The note may have changed while the picker was open: find the line again by its text.
 		const at = editor.getLine(end) === endText ? end : findLine(editor, endText);
 		if (at < 0) return false;
@@ -81,7 +89,16 @@ export function blockAtCursor(editor: Editor): (EditorTarget & { addId: (() => b
 		editor.replaceRange(` ^${id}`, { line: at, ch: trimmed.length }, { line: at, ch: text.length });
 		return true;
 	};
-	return { subpath: `#^${id}`, label, addId };
+	const remove = () => {
+		const suffix = ` ^${id}`;
+		for (let i = 0; i < editor.lineCount(); i++) {
+			const text = editor.getLine(i);
+			if (!text.endsWith(suffix)) continue;
+			editor.replaceRange("", { line: i, ch: text.length - suffix.length }, { line: i, ch: text.length });
+			return;
+		}
+	};
+	return { subpath: `#^${id}`, label, newId: { add, remove } };
 }
 
 function findLine(editor: Editor, text: string): number {
