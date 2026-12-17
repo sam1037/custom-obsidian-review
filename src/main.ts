@@ -5,6 +5,7 @@ import { dashboardGroups } from "./reviewlog";
 import { ReviewStore } from "./store";
 import { ReviewDashboardView, VIEW_TYPE } from "./view";
 import { registerReviewBlock } from "./codeblock";
+import { importFromOldPlugin } from "./importer";
 
 interface Settings {
 	/** Vault path of the review log file. */
@@ -197,5 +198,10 @@ class ReviewLaterSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				}),
 			);
+
+		new Setting(containerEl)
+			.setName("Import from Review plugin")
+			.setDesc("Add the reviews that the old review-obsidian plugin wrote into daily notes. Shows what's new and asks before writing; daily notes are never changed.")
+			.addButton((b) => b.setButtonText("Import…").onClick(() => void importFromOldPlugin(this.plugin)));
 	}
 }
