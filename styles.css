@@ -141,6 +141,13 @@
 .review-later-row.is-completed .review-later-title {
 	color: var(--text-faint);
 }
+.review-later-why {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 
 .review-later-meta {
 	flex: none;
