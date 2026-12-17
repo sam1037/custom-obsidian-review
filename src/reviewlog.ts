@@ -202,14 +202,38 @@ function setField(content: string, name: "due" | "done", value: string): string 
 	return `${content.trimEnd()} ${name}:: ${value}`;
 }
 
-/** Mark the review on `line` done: tick it and set done:: to today. */
-export function completeReview(text: string, line: number, today: string): string {
-	return rewriteLine(text, line, (c) => setField(c.replace(/\[[^\]]\]/, "[x]"), "done", today));
+/** Identifies a review as last read: a change applies only while its line still holds this review. */
+export type ReviewRef = Pick<ReviewEntry, "line" | "target" | "due" | "isDone">;
+
+/**
+ * New file text after a change. On error the text is unchanged:
+ * "changed" when the line no longer holds that review (the file was edited since it was read),
+ * "noDue" when the review has no readable due date to complete.
+ */
+export interface ChangeResult {
+	text: string;
+	error: "changed" | "noDue" | null;
 }
 
-/** Move the review on `line` to `due`, rewriting due:: only. Gives an invalid line a valid date. */
-export function snoozeReview(text: string, line: number, due: string): string {
-	return rewriteLine(text, line, (c) => setField(c, "due", due));
+/** The entry on `ref.line` now, if it is still the same review (same target, due date and done state). */
+function stillThere(text: string, ref: ReviewRef): ReviewEntry | null {
+	const current = parseLine(text.split("\n")[ref.line] ?? "", ref.line, () => true);
+	const same = current && current.target === ref.target && current.due === ref.due && current.isDone === ref.isDone;
+	return same ? current : null;
+}
+
+/** Mark a review done: tick it and set done:: to today. Refuses a review without a readable due date. */
+export function completeReview(text: string, ref: ReviewRef, today: string): ChangeResult {
+	const current = stillThere(text, ref);
+	if (!current) return { text, error: "changed" };
+	if (!current.due) return { text, error: "noDue" };
+	return { text: rewriteLine(text, ref.line, (c) => setField(c.replace(/\[[^\]]\]/, "[x]"), "done", today)), error: null };
+}
+
+/** Move a review to `due`, rewriting due:: only. Gives an invalid line a valid date. */
+export function snoozeReview(text: string, ref: ReviewRef, due: string): ChangeResult {
+	if (!stillThere(text, ref)) return { text, error: "changed" };
+	return { text: rewriteLine(text, ref.line, (c) => setField(c, "due", due)), error: null };
 }
 
 // ---------- import from the old Review plugin ----------
