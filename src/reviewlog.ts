@@ -245,12 +245,6 @@ export function completeReview(text: string, ref: ReviewRef, today: string): Cha
 	return { text: rewriteLine(text, ref.line, (c) => setField(c.replace(/\[[^\]]\]/, "[x]"), "done", today)), error: null };
 }
 
-/** Move a review to `due`, rewriting due:: only. Gives an invalid line a valid date. */
-export function rescheduleReview(text: string, ref: ReviewRef, due: string): ChangeResult {
-	if (!stillThere(text, ref)) return { text, error: "changed" };
-	return { text: rewriteLine(text, ref.line, (c) => setField(c, "due", due)), error: null };
-}
-
 /** Memo text as written to a line: one line, single spaces, and "due::"/"done::" softened to one colon so they can't read as fields. */
 function cleanMemo(memo: string): string {
 	return memo
@@ -259,18 +253,31 @@ function cleanMemo(memo: string): string {
 		.trim();
 }
 
-/** Replace a review item's memo (the text between the link and its fields). Empty text removes it. */
-export function editMemo(text: string, ref: ReviewRef, memo: string): ChangeResult {
+/** A line with its memo (the text between the link and the fields) replaced; empty text removes it. */
+function withMemo(content: string, memo: string): string {
+	const link = LINK.exec(content);
+	if (!link) return content;
+	const head = content.slice(0, link.index + link[0].length);
+	const firstField = content.search(/(?:^|\s)(?:due|done)::/);
+	const fields = firstField < 0 ? "" : content.slice(firstField).trim();
+	return [head, cleanMemo(memo), fields].filter(Boolean).join(" ");
+}
+
+export interface ReviewItemChanges {
+	/** New due date (reschedule); also gives an invalid line a valid date. */
+	due?: string;
+	/** New memo; empty text removes it. */
+	memo?: string;
+}
+
+/** Reschedule and/or replace the memo of one review item in a single change. Other lines are untouched. */
+export function editReviewItem(text: string, ref: ReviewRef, changes: ReviewItemChanges): ChangeResult {
 	if (!stillThere(text, ref)) return { text, error: "changed" };
-	const clean = cleanMemo(memo);
 	return {
 		text: rewriteLine(text, ref.line, (c) => {
-			const link = LINK.exec(c);
-			if (!link) return c;
-			const head = c.slice(0, link.index + link[0].length);
-			const firstField = c.search(/(?:^|\s)(?:due|done)::/);
-			const fields = firstField < 0 ? "" : c.slice(firstField).trim();
-			return [head, clean, fields].filter(Boolean).join(" ");
+			let out = changes.memo === undefined ? c : withMemo(c, changes.memo);
+			if (changes.due !== undefined) out = setField(out, "due", changes.due);
+			return out;
 		}),
 		error: null,
 	};

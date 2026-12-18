@@ -1,6 +1,6 @@
 import { App, Modal, moment } from "obsidian";
 import { DateInputResult, parseDateInput } from "./reviewlog";
-import { dueLabel, today } from "./dates";
+import { dueLabel, longDate, today } from "./dates";
 
 /** Resolve picker input against today, using the locale's week start. */
 function resolve(value: string): DateInputResult {
@@ -15,12 +15,28 @@ const ERRORS = {
 
 const PRESETS = ["1d", "1w", "1m", "3m", "6m", "1y"];
 
+/** Select a field's whole value the first time it gets focus, so typing replaces it. Later focuses behave normally. */
+function selectOnFirstFocus(input: HTMLInputElement): void {
+	let fresh = true;
+	let byPointer = false;
+	input.addEventListener("pointerdown", () => (byPointer = true));
+	input.addEventListener("focus", () => {
+		if (!fresh) return;
+		fresh = false;
+		input.select();
+		// A click would otherwise drop a caret into the selection on mouseup.
+		if (byPointer) input.addEventListener("mouseup", (e) => e.preventDefault(), { once: true });
+	});
+}
+
 export interface DatePickerOptions {
 	/** Also ask for a memo (optional free text). */
 	askMemo?: boolean;
+	/** Editing an existing review item: start from its values. Its own due date is accepted even when past. */
+	current?: { due: string; memo: string };
 }
 
-/** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "next friday", "2027-06-01"). */
+/** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "next friday", "2027-06-01"), and optionally a memo. */
 export class DatePickerModal extends Modal {
 	private submitted = false;
 	private memoInput: HTMLInputElement | null = null;
@@ -47,8 +63,8 @@ export class DatePickerModal extends Modal {
 		});
 		const preview = contentEl.createDiv({ cls: "review-later-preview" });
 		const update = () => {
-			const r = resolve(input.value);
-			preview.setText(r.ok ? `${r.date} (${dueLabel(r.date)})` : ERRORS[r.reason]);
+			const r = this.resolve(input.value);
+			preview.setText(r.ok ? `${longDate(r.date)} (${dueLabel(r.date)})` : ERRORS[r.reason]);
 			preview.toggleClass("is-invalid", !r.ok && r.reason !== "empty");
 		};
 		input.addEventListener("input", update);
@@ -74,6 +90,8 @@ export class DatePickerModal extends Modal {
 				placeholder: "Memo (optional)",
 				cls: "review-later-input review-later-memo-input",
 			});
+			this.memoInput.value = this.options.current?.memo ?? "";
+			selectOnFirstFocus(this.memoInput);
 			this.memoInput.addEventListener("keydown", (e) => {
 				if (e.key === "Enter") {
 					e.preventDefault();
@@ -86,11 +104,20 @@ export class DatePickerModal extends Modal {
 		const ok = footer.createEl("button", { text: "Set", cls: "mod-cta" });
 		ok.onclick = () => this.submit(input.value);
 
+		input.value = this.options.current?.due ?? "";
+		selectOnFirstFocus(input);
+		update();
 		window.setTimeout(() => input.focus(), 0);
 	}
 
+	/** Resolve the date field; the review item's own due date stays valid even when it's past. */
+	private resolve(value: string): DateInputResult {
+		const keep = this.options.current?.due;
+		return keep && value.trim() === keep ? { ok: true, date: keep } : resolve(value);
+	}
+
 	private submit(value: string): void {
-		const r = resolve(value);
+		const r = this.resolve(value);
 		if (!r.ok || this.submitted) return;
 		this.submitted = true;
 		this.close();
@@ -102,11 +129,12 @@ export class DatePickerModal extends Modal {
 	}
 }
 
-/** Edit a review item's memo: prefilled text field; Enter or Save saves, and empty text removes the memo. */
+/** Edit a done review item's memo: a note line, then the prefilled memo; Enter or Save saves, and empty text removes it. */
 export class MemoModal extends Modal {
 	constructor(
 		app: App,
 		private heading: string,
+		private note: string,
 		private memo: string,
 		private onSave: (memo: string) => void,
 	) {
@@ -118,8 +146,10 @@ export class MemoModal extends Modal {
 		this.titleEl.setText(this.heading);
 		contentEl.addClass("review-later-modal");
 
+		contentEl.createDiv({ cls: "review-later-preview", text: this.note });
 		const input = contentEl.createEl("input", { type: "text", placeholder: "Memo (optional)", cls: "review-later-input" });
 		input.value = this.memo;
+		selectOnFirstFocus(input);
 		const save = () => {
 			this.close();
 			this.onSave(input.value);
@@ -134,7 +164,7 @@ export class MemoModal extends Modal {
 		const footer = contentEl.createDiv({ cls: "review-later-footer" });
 		footer.createEl("button", { text: "Save", cls: "mod-cta" }).onclick = save;
 
-		window.setTimeout(() => input.select(), 0);
+		window.setTimeout(() => input.focus(), 0);
 	}
 
 	onClose(): void {

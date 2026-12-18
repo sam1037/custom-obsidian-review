@@ -1,5 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
-import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, editMemo, openReviewsForNote, parseReviewLog, rescheduleReview } from "./reviewlog";
+import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, editReviewItem, openReviewsForNote, parseReviewLog, ReviewItemChanges } from "./reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed items,
@@ -65,14 +65,9 @@ export class ReviewStore {
 		return this.change((text) => completeReview(text, item, today));
 	}
 
-	/** Move a review to a new due date (also repairs an invalid line). Returns why it didn't, or null when it did. */
-	async reschedule(item: ReviewRef, due: string): Promise<ChangeResult["error"]> {
-		return this.change((text) => rescheduleReview(text, item, due));
-	}
-
-	/** Replace a review item's memo; empty text removes it. Returns why it didn't, or null when it did. */
-	async editMemo(item: ReviewRef, memo: string): Promise<ChangeResult["error"]> {
-		return this.change((text) => editMemo(text, item, memo));
+	/** Reschedule and/or replace the memo of a review item in one write. Returns why it didn't, or null when it did. */
+	async edit(item: ReviewRef, changes: ReviewItemChanges): Promise<ChangeResult["error"]> {
+		return this.change((text) => editReviewItem(text, item, changes));
 	}
 
 	private async change(apply: (text: string) => ChangeResult): Promise<ChangeResult["error"]> {

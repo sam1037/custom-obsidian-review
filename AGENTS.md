@@ -20,7 +20,7 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
   - A line ticked by hand without `done::` counts as done on its due date.
   - Lines with a bad date or an unresolved link are **invalid**. Show them; never drop them.
   - **No frontmatter storage.** The prototype's `review:` / `reviewed:` properties are gone.
-- **The core logic lives in one pure review log module with no Obsidian imports.** It takes the file text, "today" and a link-resolver function, and returns parsed review items, queries (dashboard groups, items for a date, open reviews for a note) and new file text after add, complete, reschedule or edit memo. This is the **only test seam**: test its external behaviour only.
+- **The core logic lives in one pure review log module with no Obsidian imports.** It takes the file text, "today" and a link-resolver function, and returns parsed review items, queries (dashboard groups, items for a date, open reviews for a note) and new file text after add, complete or edit (reschedule and/or memo). This is the **only test seam**: test its external behaviour only.
 - **The Obsidian layer stays thin.** Views, the date-picker window, commands and settings only display the core's answers and pass it actions. Write files only through atomic read-modify-write (`vault.process`). One exception: "Review this block…" adds the `^id` to the note through the open editor, so unsaved typing is kept and Cmd-Z works; the ID is removed again if saving the review fails.
 - **Date input:** short durations (`3m`, `45d`), ISO dates, and natural language through **bundled chrono-node**, with the extra rules from the Natural Language Dates plugin ported over (see the spec). **Don't call the Natural Language Dates plugin at runtime.** Ambiguous dates resolve to the future, and past dates are rejected.
 - **Completing and rescheduling:** ticking sets `[x]` and writes `done::` with today's date. Rescheduling rewrites `due::` only. Reviews are one-shot; there's no recurrence.
@@ -28,7 +28,7 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - **Dashboard:** a custom view opened as a main-area **tab**, not in the sidebar, styled like TickTick's list.
 - **Import from the old Review plugin:** a button in settings (not a command). It shows "N already imported · M new" and never edits the old daily notes.
 - The plugin must work on mobile (`isDesktopOnly: false`), so don't use Node or Electron APIs.
-- Don't add file-menu (right-click) entries, because the user browses with Notebook Navigator. Review rows have their own right-click menu; that's fine.
+- Don't add file-menu (right-click) entries, because the user browses with Notebook Navigator. Right-clicking a review row opens its edit window; that's fine.
 
 ## Agent skills
 

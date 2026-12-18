@@ -3,13 +3,12 @@ import {
 	HEADER,
 	addReview,
 	completeReview,
-	editMemo,
+	editReviewItem,
 	dashboardGroups,
 	itemsForDate,
 	openReviewsForNote,
 	parseReviewLog,
 	reviewCounts,
-	rescheduleReview,
 	statusOf,
 	targetLabel,
 	timesReviewed,
@@ -23,7 +22,7 @@ const at = (text: string, line: number) =>
 	parseReviewLog(text, allResolve).find((e) => e.line === line) ?? { line, target: "", due: null, isDone: false };
 /** Complete or reschedule the review on `line`, as it currently reads. */
 const complete = (text: string, line: number) => completeReview(text, at(text, line), TODAY).text;
-const reschedule = (text: string, line: number, due: string) => rescheduleReview(text, at(text, line), due).text;
+const reschedule = (text: string, line: number, due: string) => editReviewItem(text, at(text, line), { due }).text;
 
 const FILE = [
 	HEADER,
@@ -377,8 +376,27 @@ describe("reschedule", () => {
 	});
 });
 
+describe("edit a review item", () => {
+	const edit = (text: string, line: number, changes: { due?: string; memo?: string }) => editReviewItem(text, at(text, line), changes).text;
+
+	it("changes the due date and the memo in one go", () => {
+		expect(edit("- [ ] [[a]] old due:: 2027-01-01\n", 0, { due: "2027-02-01", memo: "new" })).toBe("- [ ] [[a]] new due:: 2027-02-01\n");
+	});
+	it("leaves the memo alone when only the date is given", () => {
+		expect(edit("- [ ] [[a]] keep due:: 2027-01-01", 0, { due: "2027-02-01" })).toBe("- [ ] [[a]] keep due:: 2027-02-01");
+	});
+	it("leaves the date alone when only the memo is given", () => {
+		expect(edit("- [ ] [[a]] old due:: 2025-01-01", 0, { memo: "new" })).toBe("- [ ] [[a]] new due:: 2025-01-01");
+	});
+	it("refuses when the line no longer holds that review item", () => {
+		const ref = at(FILE, 4);
+		const edited = FILE.replace("2027-03-15", "2027-04-01");
+		expect(editReviewItem(edited, ref, { due: "2027-05-01", memo: "x" })).toEqual({ text: edited, error: "changed" });
+	});
+});
+
 describe("edit memo", () => {
-	const edit = (text: string, line: number, memo: string) => editMemo(text, at(text, line), memo).text;
+	const edit = (text: string, line: number, memo: string) => editReviewItem(text, at(text, line), { memo }).text;
 
 	it("replaces the memo, keeping the link, dates and other lines", () => {
 		const out = edit(FILE, 4, "did I use it?");
@@ -409,7 +427,7 @@ describe("edit memo", () => {
 	it("refuses when the line no longer holds that review item", () => {
 		const ref = at(FILE, 4);
 		const edited = FILE.replace("2027-03-15", "2027-04-01");
-		expect(editMemo(edited, ref, "x")).toEqual({ text: edited, error: "changed" });
+		expect(editReviewItem(edited, ref, { memo: "x" })).toEqual({ text: edited, error: "changed" });
 	});
 });
 
@@ -419,13 +437,13 @@ describe("changes to a line that moved on", () => {
 
 	it("a change to the review as last read goes through", () => {
 		expect(completeReview(LOG, first!, TODAY)).toEqual({ text: complete(LOG, 0), error: null });
-		expect(rescheduleReview(LOG, second!, "2027-01-01").error).toBeNull();
+		expect(editReviewItem(LOG, second!, { due: "2027-01-01" }).error).toBeNull();
 	});
 
 	it("leaves the file unchanged when another review of the same target now sits on that line", () => {
 		const edited = LOG.split("\n").slice(1).join("\n");
 		expect(completeReview(edited, first!, TODAY)).toEqual({ text: edited, error: "changed" });
-		expect(rescheduleReview(edited, first!, "2027-01-01")).toEqual({ text: edited, error: "changed" });
+		expect(editReviewItem(edited, first!, { due: "2027-01-01" })).toEqual({ text: edited, error: "changed" });
 	});
 
 	it("leaves the file unchanged when the line's due date changed", () => {
@@ -436,7 +454,7 @@ describe("changes to a line that moved on", () => {
 	it("leaves the file unchanged when the review was ticked meanwhile", () => {
 		const ticked = complete(LOG, 0);
 		expect(completeReview(ticked, first!, TODAY)).toEqual({ text: ticked, error: "changed" });
-		expect(rescheduleReview(ticked, first!, "2027-01-01")).toEqual({ text: ticked, error: "changed" });
+		expect(editReviewItem(ticked, first!, { due: "2027-01-01" })).toEqual({ text: ticked, error: "changed" });
 	});
 
 	it("leaves the file unchanged when the line is no longer a review", () => {
@@ -449,7 +467,7 @@ describe("changes to a line that moved on", () => {
 	});
 
 	it("can still reschedule a review without a readable due date", () => {
-		expect(rescheduleReview(LOG, broken!, "2027-01-01")).toEqual({ text: LOG.replace("someday", "2027-01-01"), error: null });
+		expect(editReviewItem(LOG, broken!, { due: "2027-01-01" })).toEqual({ text: LOG.replace("someday", "2027-01-01"), error: null });
 	});
 });
 

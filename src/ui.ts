@@ -1,8 +1,8 @@
-import { Menu, Notice, TFile, setIcon } from "obsidian";
+import { Notice, TFile, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { dueLabel, longDate, sinceLabel, today } from "./dates";
 import { DatePickerModal, MemoModal } from "./modal";
-import { ReviewItem, ReviewStatus, statusOf, targetLabel, timesReviewed } from "./reviewlog";
+import { ReviewItem, ReviewItemChanges, ReviewStatus, statusOf, targetLabel, timesReviewed } from "./reviewlog";
 
 const CHANGE_ERRORS = {
 	changed: "The review file changed; try again.",
@@ -62,34 +62,42 @@ export function completeItem(plugin: ReviewLaterPlugin, item: ReviewItem, { conf
 		.catch((e: unknown) => new Notice(`Couldn't mark reviewed: ${String(e)}`));
 }
 
+/** Save edits to a review item; a notice reports a new date or a problem. */
+function save(plugin: ReviewLaterPlugin, item: ReviewItem, changes: ReviewItemChanges): void {
+	void plugin.store
+		.edit(item, changes)
+		.then((error) => {
+			if (error) new Notice(CHANGE_ERRORS[error]);
+			else if (changes.due && changes.due !== item.due) new Notice(`Rescheduled to ${changes.due}`);
+		})
+		.catch((e: unknown) => new Notice(`Couldn't save review item: ${String(e)}`));
+}
+
+/** Due label click: pick a new date only. */
 function reschedule(plugin: ReviewLaterPlugin, item: ReviewItem): void {
-	new DatePickerModal(plugin.app, `Reschedule “${targetLabel(item.target)}” to…`, (due) => {
-		void plugin.store
-			.reschedule(item, due)
-			.then((error) => new Notice(error ? CHANGE_ERRORS[error] : `Rescheduled to ${due}`))
-			.catch((e: unknown) => new Notice(`Couldn't reschedule: ${String(e)}`));
+	new DatePickerModal(plugin.app, `Reschedule “${targetLabel(item.target)}” to…`, (due) => save(plugin, item, { due })).open();
+}
+
+/** Right-click on an open row: the "Review … in…" window, starting from the item's date and memo. */
+function editOpenItem(plugin: ReviewLaterPlugin, item: ReviewItem, due: string): void {
+	new DatePickerModal(plugin.app, `Review “${targetLabel(item.target)}” in…`, (newDue, memo) => save(plugin, item, { due: newDue, memo }), {
+		askMemo: true,
+		current: { due, memo: item.memo },
 	}).open();
 }
 
-function openMemoEditor(plugin: ReviewLaterPlugin, item: ReviewItem): void {
-	new MemoModal(plugin.app, `Memo for “${targetLabel(item.target)}”`, item.memo, (memo) => {
-		void plugin.store
-			.editMemo(item, memo)
-			.then((error) => error && new Notice(CHANGE_ERRORS[error]))
-			.catch((e: unknown) => new Notice(`Couldn't save memo: ${String(e)}`));
-	}).open();
+/** Right-click on a done row: only the memo can change. */
+function editDoneItem(plugin: ReviewLaterPlugin, item: ReviewItem, done: string): void {
+	new MemoModal(plugin.app, `Memo for “${targetLabel(item.target)}”`, `Reviewed ${longDate(done)}`, item.memo, (memo) => save(plugin, item, { memo })).open();
 }
 
-/** Right-click menu: the exact date as a label, then the actions. Invalid review items get none. */
-function addRowMenu(el: HTMLElement, label: string, actions: [title: string, icon: string, run: () => void][]): void {
+/** Open `edit` on right-click (long-press on Android), instead of any other context menu. */
+function onRightClick(el: HTMLElement, edit: () => void): void {
 	el.addEventListener("contextmenu", (e) => {
 		// Stop here so a row in a daily note doesn't also open the editor's menu.
 		e.preventDefault();
 		e.stopPropagation();
-		const menu = new Menu();
-		menu.addItem((i) => i.setTitle(label).setIsLabel(true));
-		for (const [title, icon, run] of actions) menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
-		menu.showAtMouseEvent(e);
+		edit();
 	});
 }
 
@@ -117,13 +125,8 @@ function renderScheduledRow(
 		attr: { "aria-label": `${item.invalid ?? item.due ?? ""} · click to reschedule` },
 	});
 	onActivate(due, () => reschedule(plugin, item));
-	if (status !== "invalid" && item.due) {
-		addRowMenu(el, `Due ${longDate(item.due)}`, [
-			["Reschedule…", "calendar-clock", () => reschedule(plugin, item)],
-			["Edit memo…", "pencil", () => openMemoEditor(plugin, item)],
-			["Mark reviewed", "check", () => completeItem(plugin, item)],
-		]);
-	}
+	const itemDue = item.due;
+	if (status !== "invalid" && itemDue) onRightClick(el, () => editOpenItem(plugin, item, itemDue));
 }
 
 /** A completed review: checked box, greyed title, when it was done. */
@@ -139,5 +142,5 @@ function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, item: 
 		text: `${sinceLabel(done)} · ${times}×`,
 		attr: { "aria-label": `Reviewed on ${done}, ${times} time${times === 1 ? "" : "s"} in all` },
 	});
-	addRowMenu(el, `Reviewed ${longDate(done)}`, [["Edit memo…", "pencil", () => openMemoEditor(plugin, item)]]);
+	if (done) onRightClick(el, () => editDoneItem(plugin, item, done));
 }
