@@ -44,7 +44,7 @@ export class ReviewDashboardView extends ItemView {
 		const page = root.createDiv({ cls: "review-later-page" });
 		page.createEl("h2", { cls: "review-later-heading", text: "Reviews" });
 
-		const groups = dashboardGroups(this.plugin.store.entries, today());
+		const groups = dashboardGroups(this.plugin.store.items, today());
 
 		// Like TickTick: empty sections are hidden entirely.
 		for (const { group, title } of SECTIONS) {
@@ -54,7 +54,7 @@ export class ReviewDashboardView extends ItemView {
 				for (const e of items) renderRow(this.plugin, list, e);
 			});
 		}
-		if (!this.plugin.store.entries.length) {
+		if (!this.plugin.store.items.length) {
 			page.createDiv({ cls: "review-later-empty", text: "No reviews yet. Run “Review this note…” on a note." });
 		}
 

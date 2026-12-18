@@ -19,7 +19,7 @@ export const HEADER = "%% Managed by Review Later. You can edit by hand: one rev
 export type TargetKind = "note" | "block" | "heading";
 
 export interface ReviewItem {
-	/** 0-based line number in the file; identifies the entry for changes. */
+	/** 0-based line number in the file; identifies the item for changes. */
 	line: number;
 	/** Link target without alias, e.g. "note", "note#^abc", "note#Heading". Empty if the line has no link. */
 	target: string;
@@ -80,23 +80,23 @@ function parseLine(text: string, line: number, resolve: LinkResolver): ReviewIte
 
 /** Parse every review line in the file. Non-review lines are skipped (and left untouched by changes). */
 export function parseReviewLog(text: string, resolve: LinkResolver): ReviewItem[] {
-	const entries: ReviewItem[] = [];
+	const items: ReviewItem[] = [];
 	text.split("\n").forEach((l, i) => {
 		const e = parseLine(l, i, resolve);
-		if (e) entries.push(e);
+		if (e) items.push(e);
 	});
-	return entries;
+	return items;
 }
 
 /** Where a review item stands relative to today. Drives row colours, notices and the status bar; the dashboard sections come from dashboardGroups. */
-export type ReviewStatus = "overdue" | "dueToday" | "upcoming" | "invalid" | "completed";
+export type ReviewStatus = "overdue" | "dueToday" | "dueLater" | "invalid" | "completed";
 
 /** Classify one review relative to today. */
-export function statusOf(entry: ReviewItem, today: string): ReviewStatus {
-	if (entry.invalid || !entry.due) return "invalid";
-	if (entry.isDone) return "completed";
-	if (entry.due < today) return "overdue";
-	return entry.due === today ? "dueToday" : "upcoming";
+export function statusOf(item: ReviewItem, today: string): ReviewStatus {
+	if (item.invalid || !item.due) return "invalid";
+	if (item.isDone) return "completed";
+	if (item.due < today) return "overdue";
+	return item.due === today ? "dueToday" : "dueLater";
 }
 
 /** Dashboard sections: overdue, due today through six days from now, due later, invalid, and done. */
@@ -118,12 +118,12 @@ const byDueAsc = (a: ReviewItem, b: ReviewItem) => (a.due ?? "").localeCompare(b
 const byDoneDesc = (a: ReviewItem, b: ReviewItem) => (b.done ?? "").localeCompare(a.done ?? "") || a.line - b.line;
 
 /** Group review items for the dashboard relative to today. Open items sort by due ascending, completed by done descending. */
-export function dashboardGroups(entries: ReviewItem[], today: string): DashboardGroups {
+export function dashboardGroups(items: ReviewItem[], today: string): DashboardGroups {
 	const g: DashboardGroups = { overdue: [], next7Days: [], upcoming: [], invalid: [], completed: [] };
 	const weekEnd = addDaysIso(today, 6);
-	for (const e of entries) {
+	for (const e of items) {
 		const status = statusOf(e, today);
-		if (status === "dueToday" || status === "upcoming") (e.due! <= weekEnd ? g.next7Days : g.upcoming).push(e);
+		if (status === "dueToday" || status === "dueLater") (e.due! <= weekEnd ? g.next7Days : g.upcoming).push(e);
 		else g[status].push(e);
 	}
 	g.overdue.sort(byDueAsc);
@@ -134,8 +134,8 @@ export function dashboardGroups(entries: ReviewItem[], today: string): Dashboard
 }
 
 /** How many done reviews `target` has in all: the "k×" on completed rows. */
-export function timesReviewed(entries: ReviewItem[], target: string): number {
-	return entries.filter((e) => e.isDone && e.target === target).length;
+export function timesReviewed(items: ReviewItem[], target: string): number {
+	return items.filter((e) => e.isDone && e.target === target).length;
 }
 
 /** The target as shown to the user: "note", "note › Heading" or "note › ^block". */
@@ -156,16 +156,16 @@ export interface ReviewCounts {
 }
 
 /** Counts for the startup/day-rollover notice and the status bar. */
-export function reviewCounts(entries: ReviewItem[], today: string): ReviewCounts {
-	const n = (status: ReviewStatus) => entries.filter((e) => statusOf(e, today) === status).length;
+export function reviewCounts(items: ReviewItem[], today: string): ReviewCounts {
+	const n = (status: ReviewStatus) => items.filter((e) => statusOf(e, today) === status).length;
 	const dueToday = n("dueToday");
 	const overdue = n("overdue");
 	return { dueToday, overdue, due: dueToday + overdue, invalid: n("invalid") };
 }
 
 /** Open and done items due on the given date. Overdue items are not carried forward. */
-export function itemsForDate(entries: ReviewItem[], date: string): ReviewItem[] {
-	return entries.filter((e) => e.due === date);
+export function itemsForDate(items: ReviewItem[], date: string): ReviewItem[] {
+	return items.filter((e) => e.due === date);
 }
 
 /**
@@ -173,8 +173,8 @@ export function itemsForDate(entries: ReviewItem[], date: string): ReviewItem[] 
  * `isNote` gets each target's link path (no `#subpath`) and answers whether it opens that note.
  * Done reviews and invalid lines are left out.
  */
-export function openReviewsForNote(entries: ReviewItem[], isNote: (linkpath: string) => boolean): ReviewItem[] {
-	return entries
+export function openReviewsForNote(items: ReviewItem[], isNote: (linkpath: string) => boolean): ReviewItem[] {
+	return items
 		.filter((e) => !e.isDone && !e.invalid && e.due && isNote(e.target.split("#")[0] ?? ""))
 		.sort(byDueAsc);
 }
@@ -230,7 +230,7 @@ export interface ChangeResult {
 	error: "changed" | "noDue" | null;
 }
 
-/** The entry on `ref.line` now, if it is still the same review (same target, due date and done state). */
+/** The item on `ref.line` now, if it is still the same review (same target, due date and done state). */
 function stillThere(text: string, ref: ReviewRef): ReviewItem | null {
 	const current = parseLine(text.split("\n")[ref.line] ?? "", ref.line, () => true);
 	const same = current && current.target === ref.target && current.due === ref.due && current.isDone === ref.isDone;

@@ -18,9 +18,9 @@ describe("import planning", () => {
 	});
 
 	it("ticked old lines, including block links, become done reviews with done = due", () => {
-		const entries = parseReviewLog(planImport("", NOTES).text, allResolve);
-		expect(entries[1]).toMatchObject({ target: "money MOC#^u26z1gy", kind: "block", due: "2025-05-23", done: "2025-05-23", isDone: true });
-		expect(entries[2]).toMatchObject({ target: "old trip", due: "2025-06-02", done: "2025-06-02", isDone: true });
+		const items = parseReviewLog(planImport("", NOTES).text, allResolve);
+		expect(items[1]).toMatchObject({ target: "money MOC#^u26z1gy", kind: "block", due: "2025-05-23", done: "2025-05-23", isDone: true });
+		expect(items[2]).toMatchObject({ target: "old trip", due: "2025-06-02", done: "2025-06-02", isDone: true });
 	});
 
 	it("ignores lines that aren't old review lines", () => {
@@ -48,7 +48,7 @@ describe("import planning", () => {
 		expect(plan.text).toBe(`${log}\n- [ ] [[waymo]] due:: 2025-05-23\n`);
 	});
 
-	it("counts entries with the same target and due date as already imported and skips them", () => {
+	it("counts items with the same target and due date as already imported and skips them", () => {
 		const log = `${HEADER}\n- [x] [[waymo]] due:: 2025-05-23 done:: 2025-07-01\n`;
 		const plan = planImport(log, NOTES);
 		expect(plan.alreadyImported).toBe(1);

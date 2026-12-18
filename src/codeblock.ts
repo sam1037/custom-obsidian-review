@@ -41,7 +41,7 @@ class ReviewBlock extends MarkdownRenderChild {
 		el.addClass("review-later-block");
 
 		const date = this.noteDate();
-		const items = itemsForDate(this.plugin.store.entries, date);
+		const items = itemsForDate(this.plugin.store.items, date);
 		el.createDiv({ cls: "review-later-block-title", text: `Reviews (${items.length})` });
 		const list = el.createDiv({ cls: "review-later-list" });
 		if (!items.length) list.createDiv({ cls: "review-later-empty", text: "No reviews due this day" });

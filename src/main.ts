@@ -158,10 +158,10 @@ export default class ReviewLaterPlugin extends Plugin {
 						prepared = true;
 					})
 					.then(() => this.store.add({ target: this.store.linkTarget(file, subpath), due, memo }))
-					.then(() => new Notice(`Review set for ${due}`))
+					.then(() => new Notice(`Review item due ${due}`))
 					.catch((e: unknown) => {
 						if (prepared) onSaveFailed?.();
-						new Notice(`Couldn't save review: ${String(e)}`);
+						new Notice(`Couldn't save review item: ${String(e)}`);
 					});
 			},
 			{ askMemo: true },
@@ -183,16 +183,16 @@ export default class ReviewLaterPlugin extends Plugin {
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
 			if (leaf.view instanceof ReviewDashboardView) leaf.view.render();
 		}
-		const { due } = reviewCounts(this.store.entries, today());
-		this.statusEl?.setText(`${due} review${due === 1 ? "" : "s"} due`);
+		const { due } = reviewCounts(this.store.items, today());
+		this.statusEl?.setText(`${due} due for review`);
 	}
 
 	private notifyDue(): void {
-		const { dueToday: due, overdue, invalid } = reviewCounts(this.store.entries, today());
+		const { dueToday: due, overdue, invalid } = reviewCounts(this.store.items, today());
 		if (!overdue && !due && !invalid) return;
 
 		const parts = [due && `${due} due today`, overdue && `${overdue} overdue`, invalid && `${invalid} invalid`].filter(Boolean);
-		const notice = new Notice(`📅 Reviews: ${parts.join(", ")}. Click to open.`, 10000);
+		const notice = new Notice(`📅 Review items: ${parts.join(", ")}. Click to open.`, 10000);
 		notice.noticeEl.addEventListener("click", () => void this.openDashboard());
 	}
 
@@ -237,7 +237,7 @@ class ReviewLaterSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Review file")
-			.setDesc("Vault path of the Markdown file that stores your reviews. Created on first use.")
+			.setDesc("Vault path of the Markdown file that stores your review items. Created on first use.")
 			.addText((t) =>
 				t.setPlaceholder(DEFAULTS.reviewFilePath).setValue(this.plugin.settings.reviewFilePath).onChange(async (v) => {
 					this.plugin.settings.reviewFilePath = v.trim() || DEFAULTS.reviewFilePath;
@@ -246,7 +246,7 @@ class ReviewLaterSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Notify when reviews are due")
+			.setName("Notify when review items are due")
 			.setDesc("Show a notice on startup and when the day changes.")
 			.addToggle((t) =>
 				t.setValue(this.plugin.settings.notifyWhenDue).onChange(async (v) => {
@@ -267,7 +267,7 @@ class ReviewLaterSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Import from Review plugin")
-			.setDesc("Add the reviews that the old review-obsidian plugin wrote into daily notes. Shows what's new and asks before writing; daily notes are never changed.")
+			.setDesc("Add the review items that the old review-obsidian plugin wrote into daily notes. Shows what's new and asks before writing; daily notes are never changed.")
 			.addButton((b) => b.setButtonText("Import…").onClick(() => void importFromOldPlugin(this.plugin)));
 	}
 }

@@ -24,6 +24,9 @@ An open **Review item** whose due date is before today.
 Open **Review items** due from today up to six days after today.
 _Avoid_: This week, due soon
 
+**Upcoming**:
+Open **Review items** due seven or more days after today.
+
 ## Actions
 
 **Review**:

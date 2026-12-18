@@ -173,8 +173,8 @@ describe("status of one review", () => {
 	it("an open review due today is due today", () => {
 		expect(status("- [ ] [[a]] due:: 2026-12-18")).toBe("dueToday");
 	});
-	it("an open review due after today is upcoming", () => {
-		expect(status("- [ ] [[a]] due:: 2026-12-19")).toBe("upcoming");
+	it("an open review due after today is due later", () => {
+		expect(status("- [ ] [[a]] due:: 2026-12-19")).toBe("dueLater");
 	});
 	it("a done review is completed, whatever its due date", () => {
 		expect(status("- [x] [[a]] due:: 2026-12-19 done:: 2026-12-18")).toBe("completed");
@@ -195,10 +195,10 @@ describe("times reviewed", () => {
 	].join("\n");
 
 	it("counts the done reviews of exactly that target", () => {
-		const entries = parseReviewLog(log, allResolve);
-		expect(timesReviewed(entries, "a")).toBe(2);
-		expect(timesReviewed(entries, "a#Heading")).toBe(1);
-		expect(timesReviewed(entries, "c")).toBe(0);
+		const items = parseReviewLog(log, allResolve);
+		expect(timesReviewed(items, "a")).toBe(2);
+		expect(timesReviewed(items, "a#Heading")).toBe(1);
+		expect(timesReviewed(items, "c")).toBe(0);
 	});
 });
 
@@ -247,7 +247,7 @@ describe("counts for notices and the status bar", () => {
 
 describe("items for a date", () => {
 	it("returns open and done items due on that date, without overdue ones", () => {
-		const entries = parseReviewLog(
+		const items = parseReviewLog(
 			[
 				"- [ ] [[a]] due:: 2026-12-18",
 				"- [ ] [[overdue]] due:: 2026-12-01",
@@ -256,7 +256,7 @@ describe("items for a date", () => {
 			].join("\n"),
 			allResolve,
 		);
-		expect(itemsForDate(entries, "2026-12-18").map((e) => e.target)).toEqual(["a", "b"]);
+		expect(itemsForDate(items, "2026-12-18").map((e) => e.target)).toEqual(["a", "b"]);
 	});
 
 	it("an item ticked today in a past day's list stays listed, shown as done", () => {
@@ -269,13 +269,13 @@ describe("items for a date", () => {
 	});
 
 	it("lists a hand-ticked line without done:: as done on its date", () => {
-		const entries = parseReviewLog("- [x] [[hand]] due:: 2026-12-10\n", allResolve);
-		expect(itemsForDate(entries, "2026-12-10")).toEqual([expect.objectContaining({ isDone: true, done: "2026-12-10" })]);
+		const items = parseReviewLog("- [x] [[hand]] due:: 2026-12-10\n", allResolve);
+		expect(itemsForDate(items, "2026-12-10")).toEqual([expect.objectContaining({ isDone: true, done: "2026-12-10" })]);
 	});
 
 	it("leaves out lines whose due date can't be read", () => {
-		const entries = parseReviewLog("- [ ] [[bad]] due:: 2026-13-45\n", allResolve);
-		expect(itemsForDate(entries, "2026-13-45")).toEqual([]);
+		const items = parseReviewLog("- [ ] [[bad]] due:: 2026-13-45\n", allResolve);
+		expect(itemsForDate(items, "2026-13-45")).toEqual([]);
 	});
 
 	it("is empty for a date with nothing due", () => {

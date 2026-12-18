@@ -2,12 +2,12 @@ import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath }
 import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, editMemo, openReviewsForNote, parseReviewLog, rescheduleReview } from "./reviewlog";
 
 /**
- * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,
+ * Thin Obsidian wrapper around the review log file: reads and caches its parsed items,
  * resolves links, and writes changes through `vault.process`.
  */
 export class ReviewStore {
-	/** Parsed entries from the last load. */
-	entries: ReviewItem[] = [];
+	/** Parsed items from the last load. */
+	items: ReviewItem[] = [];
 
 	constructor(
 		private app: App,
@@ -41,7 +41,7 @@ export class ReviewStore {
 	/** Open reviews of `file` (its own, its blocks' and its headings'), oldest due first. */
 	openReviewsFor(file: TFile): ReviewItem[] {
 		return openReviewsForNote(
-			this.entries,
+			this.items,
 			(linkpath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, this.path)?.path === file.path,
 		);
 	}
@@ -50,8 +50,8 @@ export class ReviewStore {
 	async load(): Promise<ReviewItem[]> {
 		const file = this.file();
 		const text = file ? await this.app.vault.cachedRead(file) : "";
-		this.entries = parseReviewLog(text, (t) => this.resolves(t));
-		return this.entries;
+		this.items = parseReviewLog(text, (t) => this.resolves(t));
+		return this.items;
 	}
 
 	/** Append a review, creating the log file on first use. */
@@ -61,18 +61,18 @@ export class ReviewStore {
 	}
 
 	/** Mark a review done today. Returns why it didn't, or null when it did. */
-	async complete(entry: ReviewRef, today: string): Promise<ChangeResult["error"]> {
-		return this.change((text) => completeReview(text, entry, today));
+	async complete(item: ReviewRef, today: string): Promise<ChangeResult["error"]> {
+		return this.change((text) => completeReview(text, item, today));
 	}
 
 	/** Move a review to a new due date (also repairs an invalid line). Returns why it didn't, or null when it did. */
-	async reschedule(entry: ReviewRef, due: string): Promise<ChangeResult["error"]> {
-		return this.change((text) => rescheduleReview(text, entry, due));
+	async reschedule(item: ReviewRef, due: string): Promise<ChangeResult["error"]> {
+		return this.change((text) => rescheduleReview(text, item, due));
 	}
 
 	/** Replace a review item's memo; empty text removes it. Returns why it didn't, or null when it did. */
-	async editMemo(entry: ReviewRef, memo: string): Promise<ChangeResult["error"]> {
-		return this.change((text) => editMemo(text, entry, memo));
+	async editMemo(item: ReviewRef, memo: string): Promise<ChangeResult["error"]> {
+		return this.change((text) => editMemo(text, item, memo));
 	}
 
 	private async change(apply: (text: string) => ChangeResult): Promise<ChangeResult["error"]> {
