@@ -288,6 +288,10 @@ describe("add", () => {
 		expect(addReview("", { target: "waymo", due: "2027-01-01" })).toBe(`${HEADER}\n- [ ] [[waymo]] due:: 2027-01-01\n`);
 	});
 
+	it("keeps field-like text in the memo from changing the dates", () => {
+		const text = addReview("", { target: "a", memo: "due:: 2020-01-01", due: "2027-01-01" });
+		expect(parseReviewLog(text, allResolve)[0]).toMatchObject({ due: "2027-01-01", invalid: null });
+	});
 	it("writes the memo between the link and due::", () => {
 		expect(addReview("", { target: "MBA", memo: "worth it?", due: "2027-01-01" })).toContain("- [ ] [[MBA]] worth it? due:: 2027-01-01\n");
 	});
@@ -396,6 +400,11 @@ describe("edit memo", () => {
 	});
 	it("keeps an aliased link and a CRLF line ending", () => {
 		expect(edit("- [ ] [[a|Alias]] old due:: 2027-01-01\r\n", 0, "new")).toBe("- [ ] [[a|Alias]] new due:: 2027-01-01\r\n");
+	});
+	it("keeps field-like text in the memo from changing the dates", () => {
+		const out = edit("- [ ] [[a]] due:: 2027-01-01", 0, "check due:: later, done::x");
+		expect(parseReviewLog(out, allResolve)[0]).toMatchObject({ due: "2027-01-01", isDone: false, invalid: null });
+		expect(parseReviewLog(out, allResolve)[0]!.memo).toContain("check due");
 	});
 	it("refuses when the line no longer holds that review item", () => {
 		const ref = at(FILE, 4);

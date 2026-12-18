@@ -71,7 +71,7 @@ function reschedule(plugin: ReviewLaterPlugin, entry: ReviewItem): void {
 	}).open();
 }
 
-function editMemo(plugin: ReviewLaterPlugin, entry: ReviewItem): void {
+function openMemoEditor(plugin: ReviewLaterPlugin, entry: ReviewItem): void {
 	new MemoModal(plugin.app, `Memo for “${targetLabel(entry.target)}”`, entry.memo, (memo) => {
 		void plugin.store
 			.editMemo(entry, memo)
@@ -83,7 +83,9 @@ function editMemo(plugin: ReviewLaterPlugin, entry: ReviewItem): void {
 /** Right-click menu: the exact date as a label, then the actions. Invalid review items get none. */
 function addRowMenu(el: HTMLElement, label: string, actions: [title: string, icon: string, run: () => void][]): void {
 	el.addEventListener("contextmenu", (e) => {
+		// Stop here so a row in a daily note doesn't also open the editor's menu.
 		e.preventDefault();
+		e.stopPropagation();
 		const menu = new Menu();
 		menu.addItem((i) => i.setTitle(label).setIsLabel(true));
 		for (const [title, icon, run] of actions) menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
@@ -118,7 +120,7 @@ function renderScheduledRow(
 	if (status !== "invalid" && entry.due) {
 		addRowMenu(el, `Due ${longDate(entry.due)}`, [
 			["Reschedule…", "calendar-clock", () => reschedule(plugin, entry)],
-			["Edit memo…", "pencil", () => editMemo(plugin, entry)],
+			["Edit memo…", "pencil", () => openMemoEditor(plugin, entry)],
 			["Mark reviewed", "check", () => completeEntry(plugin, entry)],
 		]);
 	}
@@ -137,5 +139,5 @@ function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry:
 		text: `${sinceLabel(done)} · ${times}×`,
 		attr: { "aria-label": `Reviewed on ${done}, ${times} time${times === 1 ? "" : "s"} in all` },
 	});
-	addRowMenu(el, `Reviewed ${longDate(done)}`, [["Edit memo…", "pencil", () => editMemo(plugin, entry)]]);
+	addRowMenu(el, `Reviewed ${longDate(done)}`, [["Edit memo…", "pencil", () => openMemoEditor(plugin, entry)]]);
 }

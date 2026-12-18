@@ -96,7 +96,8 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
 - Changes, each returning the new file text:
   - add (append at end, creating the header if the file is empty);
   - complete (`[x]` plus `done::` today);
-  - reschedule (rewrite `due::` only; works on invalid lines too, which gives them a valid date).
+  - reschedule (rewrite `due::` only; works on invalid lines too, which gives them a valid date);
+  - edit memo (rewrite only the text between the link and the fields; empty text removes it). Memo text is kept to one line, and `due::`/`done::` inside it are softened to one colon so they can't read as fields.
 - Date input parsing, tried in this order:
   1. short duration `<n>d|w|m|y`, counted from today; month arithmetic clamps to the month's end;
   2. an exact `YYYY-MM-DD` date;
@@ -123,7 +124,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   - **Review this note…**, **Review this block…** (the line under the cursor) and **Review this heading…** (the nearest heading above the cursor);
   - **Mark reviewed**, with a picker when there are several open reviews and the oldest preselected;
   - **Open review dashboard**.
-  - No right-click menu entries; the user browses with Notebook Navigator.
+  - No file-menu (right-click on a file) entries; the user browses with Notebook Navigator. Review rows have their own menu (see Dashboard).
 - "Review this block…" adds a random block ID (`^xxxxxxx`) to the line if it has none.
 - The date-picker window offers quick picks (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`), a text field with a live preview of the resolved date, and an optional memo field. A quick pick fills the text field and doesn't save; **Set** (or Enter) saves.
 - Dashboard: a custom view opened as a main-area tab, styled after TickTick's list.

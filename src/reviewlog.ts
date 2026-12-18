@@ -194,7 +194,7 @@ function appendLines(text: string, lines: string[]): string {
 
 /** Append a review line at the end of the file, creating the header if the file is empty. */
 export function addReview(text: string, review: NewReview): string {
-	const memo = (review.memo ?? "").replace(/\s+/g, " ").trim();
+	const memo = cleanMemo(review.memo ?? "");
 	return appendLines(text, [`- [ ] [[${review.target}]]${memo ? ` ${memo}` : ""} due:: ${review.due}`]);
 }
 
@@ -251,10 +251,18 @@ export function rescheduleReview(text: string, ref: ReviewRef, due: string): Cha
 	return { text: rewriteLine(text, ref.line, (c) => setField(c, "due", due)), error: null };
 }
 
+/** Memo text as written to a line: one line, single spaces, and "due::"/"done::" softened to one colon so they can't read as fields. */
+function cleanMemo(memo: string): string {
+	return memo
+		.replace(/\s+/g, " ")
+		.replace(/(due|done)::/g, "$1:")
+		.trim();
+}
+
 /** Replace a review item's memo (the text between the link and its fields). Empty text removes it. */
 export function editMemo(text: string, ref: ReviewRef, memo: string): ChangeResult {
 	if (!stillThere(text, ref)) return { text, error: "changed" };
-	const clean = memo.replace(/\s+/g, " ").trim();
+	const clean = cleanMemo(memo);
 	return {
 		text: rewriteLine(text, ref.line, (c) => {
 			const link = LINK.exec(c);
