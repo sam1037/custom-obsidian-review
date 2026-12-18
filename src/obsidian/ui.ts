@@ -88,7 +88,10 @@ function deleteItem(plugin: ReviewLaterPlugin, item: ReviewItem): void {
 				undo.addEventListener("click", (e) => {
 					e.stopPropagation();
 					notice.hide();
-					plugin.store.restore(deleted).catch((err: unknown) => new Notice(`Couldn't undo: ${String(err)}`));
+					plugin.store
+						.restore(deleted)
+						.then((ok) => ok || new Notice("Couldn't undo: the review file is gone."))
+						.catch((err: unknown) => new Notice(`Couldn't undo: ${String(err)}`));
 				});
 			});
 			const notice = new Notice(message, UNDO_MS);
@@ -103,7 +106,7 @@ function itemLabel(item: ReviewItem): string {
 
 /** Due label click: pick a new date only. */
 function reschedule(plugin: ReviewLaterPlugin, item: ReviewItem): void {
-	new DatePickerModal(plugin.app, `Reschedule “${targetLabel(item.target)}” to…`, (due) => save(plugin, item, { due })).open();
+	new DatePickerModal(plugin.app, `Reschedule “${itemLabel(item)}” to…`, (due) => save(plugin, item, { due })).open();
 }
 
 /** Right-click on an open or invalid row: the "Review … in…" window, starting from the item's date (if any) and memo, with Delete. */
@@ -161,7 +164,9 @@ function renderScheduledRow(
 		attr: { "aria-label": `${item.invalid ?? item.due ?? ""} · click to reschedule` },
 	});
 	onActivate(due, () => reschedule(plugin, item));
-	onRightClick(el, () => editOpenItem(plugin, item));
+	// A ticked line that's invalid (say, its link broke) is still done: only its memo can change.
+	const done = item.isDone ? item.done : null;
+	onRightClick(el, () => (done ? editDoneItem(plugin, item, done) : editOpenItem(plugin, item)));
 }
 
 /** A completed review: checked box, greyed title, when it was done. */

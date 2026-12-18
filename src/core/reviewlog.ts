@@ -289,9 +289,12 @@ export interface DeletedLine {
 	text: string;
 }
 
+/** New file text after a delete, with the deleted line for undo; "changed" (text unchanged) when the line no longer holds that review. */
+export type DeleteResult = { text: string; error: null; deleted: DeletedLine } | { text: string; error: "changed" };
+
 /** Delete a review item: remove its line. Other lines are untouched. */
-export function deleteReviewItem(text: string, ref: ReviewRef): ChangeResult & { deleted: DeletedLine | null } {
-	if (!stillThere(text, ref)) return { text, error: "changed", deleted: null };
+export function deleteReviewItem(text: string, ref: ReviewRef): DeleteResult {
+	if (!stillThere(text, ref)) return { text, error: "changed" };
 	const lines = text.split("\n");
 	const [removed] = lines.splice(ref.line, 1);
 	return { text: lines.join("\n"), error: null, deleted: { line: ref.line, text: removed ?? "" } };
@@ -302,6 +305,7 @@ export function restoreDeleted(text: string, deleted: DeletedLine): string {
 	const lines = text.split("\n");
 	// A final "" is the text after the last newline, not a line of its own.
 	const lineCount = lines.at(-1) === "" ? lines.length - 1 : lines.length;
+	if (text === "") return `${deleted.text}\n`;
 	if (deleted.line > lineCount) return appendLines(text, [deleted.text]);
 	lines.splice(deleted.line, 0, deleted.text);
 	return lines.join("\n");

@@ -62,43 +62,34 @@ export class ReviewStore {
 
 	/** Mark a review done today. Returns why it didn't, or null when it did. */
 	async complete(item: ReviewRef, today: string): Promise<ChangeResult["error"]> {
-		return this.change((text) => completeReview(text, item, today));
+		const result = await this.change((text) => completeReview(text, item, today));
+		return result ? result.error : "changed";
 	}
 
 	/** Reschedule and/or replace the memo of a review item in one write. Returns why it didn't, or null when it did. */
 	async edit(item: ReviewRef, changes: ReviewItemChanges): Promise<ChangeResult["error"]> {
-		return this.change((text) => editReviewItem(text, item, changes));
+		const result = await this.change((text) => editReviewItem(text, item, changes));
+		return result ? result.error : "changed";
 	}
 
-	/** Delete a review item. Returns the deleted line for undo, or null when the file changed since it was read. */
+	/** Delete a review item. Returns the deleted line for undo, or null when the log file is gone or changed since it was read. */
 	async delete(item: ReviewRef): Promise<DeletedLine | null> {
+		const result = await this.change((text) => deleteReviewItem(text, item));
+		return result?.error === null ? result.deleted : null;
+	}
+
+	/** Undo a delete: put the line back where it was. Returns false when the log file is gone. */
+	async restore(deleted: DeletedLine): Promise<boolean> {
+		return (await this.change((text) => ({ text: restoreDeleted(text, deleted) }))) !== null;
+	}
+
+	/** Apply a change to the log file in one atomic write; null when there's no log file. */
+	private async change<R extends { text: string }>(apply: (text: string) => R): Promise<R | null> {
 		const file = this.file();
 		if (!file) return null;
-		let deleted: DeletedLine | null = null;
-		await this.app.vault.process(file, (text) => {
-			const result = deleteReviewItem(text, item);
-			deleted = result.deleted;
-			return result.text;
-		});
-		return deleted;
-	}
-
-	/** Undo a delete: put the line back where it was. */
-	async restore(deleted: DeletedLine): Promise<void> {
-		const file = await this.ensureFile();
-		await this.app.vault.process(file, (text) => restoreDeleted(text, deleted));
-	}
-
-	private async change(apply: (text: string) => ChangeResult): Promise<ChangeResult["error"]> {
-		const file = this.file();
-		if (!file) return "changed";
-		let error: ChangeResult["error"] = null;
-		await this.app.vault.process(file, (text) => {
-			const result = apply(text);
-			error = result.error;
-			return result.text;
-		});
-		return error;
+		let result: R | null = null;
+		await this.app.vault.process(file, (text) => (result = apply(text)).text);
+		return result;
 	}
 
 	/** Import old Review plugin lines from these daily notes into the log; returns what was done. */

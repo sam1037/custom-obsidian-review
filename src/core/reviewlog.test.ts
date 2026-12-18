@@ -449,8 +449,9 @@ describe("delete", () => {
 	});
 
 	it("undo puts the exact line back where it was", () => {
-		const { text, deleted } = deleteReviewItem(FILE, at(FILE, 4));
-		expect(restoreDeleted(text, deleted!)).toBe(FILE);
+		const result = deleteReviewItem(FILE, at(FILE, 4));
+		if (result.error) throw new Error(result.error);
+		expect(restoreDeleted(result.text, result.deleted)).toBe(FILE);
 	});
 
 	it("undo adds the line at the end when the file has since shrunk below where it was", () => {
@@ -458,6 +459,10 @@ describe("delete", () => {
 		expect(restoreDeleted(shrunk, { line: 4, text: "- [ ] [[x]] due:: 2027-01-01" })).toBe(
 			"- [ ] [[a]] due:: 2026-12-01\n- [ ] [[x]] due:: 2027-01-01\n",
 		);
+	});
+
+	it("undo into a file emptied since adds just the line, without a header", () => {
+		expect(restoreDeleted("", { line: 4, text: "- [ ] [[x]] due:: 2027-01-01" })).toBe("- [ ] [[x]] due:: 2027-01-01\n");
 	});
 });
 
