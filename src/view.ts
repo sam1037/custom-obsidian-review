@@ -14,6 +14,9 @@ const SECTIONS: { group: Exclude<keyof DashboardGroups, "completed">; title: str
 ];
 
 export class ReviewDashboardView extends ItemView {
+	// Navigable, so a plain click on a row opens its target in this tab and Back returns here.
+	navigation = true;
+
 	constructor(
 		leaf: WorkspaceLeaf,
 		private plugin: ReviewLaterPlugin,

@@ -130,6 +130,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   - Sections have a chevron, a title and a count; they collapse, and empty ones are hidden.
   - Rows: a rounded checkbox (tick = complete, the same grey for every section), the title link, the folder name in grey and a relative due label. The label is blue normally, red when overdue and orange when invalid; clicking it reschedules.
   - Completed rows show a ticked box, a greyed title and "N Days Ago · k×".
+  - Clicking a title opens its target in the dashboard's own tab, like a browser link, so Back returns to the dashboard; Cmd/Ctrl-click opens it in a new tab.
   - Right-clicking an open row (long-press on Android) opens the same window as **Review this note…**, starting from the item's due date and memo; **Set** saves both in one write. The item's own due date is accepted even when it's past, so an overdue item's memo can change alone. Right-clicking a completed row opens a memo-only window headed "Reviewed Mon, Dec 15, 2026". Invalid rows do nothing. iOS has no long-press, so there the due label is the way to reschedule.
   - In these windows each field selects its whole value the first time it gets focus, so typing replaces it. The date preview reads "Fri, Dec 20, 2026 (2 Days Left)".
 - The ```` ```review``` ```` code block for the daily-note template:
