@@ -29,9 +29,9 @@ function selectOnFirstFocus(input: HTMLInputElement): void {
 	});
 }
 
-/** A red bin + "Delete" button on the far left of a footer; one click closes the window and deletes. */
+/** A quiet red bin + "Delete" text button on the far left of a footer; one click closes the window and deletes. */
 function addDeleteButton(modal: Modal, footer: HTMLElement, onDelete: () => void): void {
-	const btn = footer.createEl("button", { cls: "mod-warning review-later-delete" });
+	const btn = footer.createEl("button", { cls: "review-later-delete" });
 	setIcon(btn.createSpan({ cls: "review-later-delete-icon" }), "trash-2");
 	btn.createSpan({ text: "Delete" });
 	btn.onclick = () => {

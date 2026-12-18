@@ -83,8 +83,9 @@ function deleteItem(plugin: ReviewLaterPlugin, item: ReviewItem): void {
 		.then((deleted) => {
 			if (!deleted) return void new Notice(CHANGE_ERRORS.changed);
 			const message = createFragment((f) => {
-				f.appendText(`Deleted “${itemLabel(item)}” `);
-				const undo = f.createEl("button", { text: "Undo", cls: "review-later-undo" });
+				const row = f.createDiv({ cls: "review-later-undo-notice" });
+				row.createSpan({ cls: "review-later-undo-message", text: `Deleted “${itemLabel(item)}”` });
+				const undo = row.createEl("button", { text: "Undo", cls: "review-later-undo" });
 				undo.addEventListener("click", (e) => {
 					e.stopPropagation();
 					notice.hide();
