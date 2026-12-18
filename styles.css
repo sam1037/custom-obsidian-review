@@ -138,7 +138,7 @@
 .review-later-row.is-completed .review-later-title {
 	color: var(--text-faint);
 }
-.review-later-why {
+.review-later-memo {
 	color: var(--text-faint);
 	font-size: var(--font-ui-small);
 	overflow: hidden;

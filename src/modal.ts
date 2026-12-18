@@ -16,19 +16,19 @@ const ERRORS = {
 const PRESETS = ["1d", "1w", "1m", "3m", "6m", "1y"];
 
 export interface DatePickerOptions {
-	/** Also ask "Why?" (optional free text). */
-	askWhy?: boolean;
+	/** Also ask for a memo (optional free text). */
+	askMemo?: boolean;
 }
 
 /** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "next friday", "2027-06-01"). */
 export class DatePickerModal extends Modal {
 	private submitted = false;
-	private whyInput: HTMLInputElement | null = null;
+	private memoInput: HTMLInputElement | null = null;
 
 	constructor(
 		app: App,
 		private heading: string,
-		private onPick: (date: string, why: string) => void,
+		private onPick: (date: string, memo: string) => void,
 		private options: DatePickerOptions = {},
 	) {
 		super(app);
@@ -52,13 +52,13 @@ export class DatePickerModal extends Modal {
 			preview.toggleClass("is-invalid", !r.ok && r.reason !== "empty");
 		};
 		input.addEventListener("input", update);
-		// A quick pick only fills the date field, so the "why" can still be typed before Set.
+		// A quick pick only fills the date field, so the memo can still be typed before Set.
 		for (const p of PRESETS) {
 			const btn = presets.createEl("button", { text: p });
 			btn.onclick = () => {
 				input.value = p;
 				update();
-				(this.whyInput ?? input).focus();
+				(this.memoInput ?? input).focus();
 			};
 		}
 		input.addEventListener("keydown", (e) => {
@@ -68,13 +68,13 @@ export class DatePickerModal extends Modal {
 			}
 		});
 
-		if (this.options.askWhy) {
-			this.whyInput = contentEl.createEl("input", {
+		if (this.options.askMemo) {
+			this.memoInput = contentEl.createEl("input", {
 				type: "text",
-				placeholder: "Why? (optional)",
-				cls: "review-later-input review-later-why-input",
+				placeholder: "Memo (optional)",
+				cls: "review-later-input review-later-memo-input",
 			});
-			this.whyInput.addEventListener("keydown", (e) => {
+			this.memoInput.addEventListener("keydown", (e) => {
 				if (e.key === "Enter") {
 					e.preventDefault();
 					this.submit(input.value);
@@ -94,7 +94,7 @@ export class DatePickerModal extends Modal {
 		if (!r.ok || this.submitted) return;
 		this.submitted = true;
 		this.close();
-		this.onPick(r.date, this.whyInput?.value.trim() ?? "");
+		this.onPick(r.date, this.memoInput?.value.trim() ?? "");
 	}
 
 	onClose(): void {

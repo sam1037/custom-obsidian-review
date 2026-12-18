@@ -8,7 +8,7 @@ import {
 	openReviewsForNote,
 	parseReviewLog,
 	reviewCounts,
-	snoozeReview,
+	rescheduleReview,
 	statusOf,
 	targetLabel,
 	timesReviewed,
@@ -20,9 +20,9 @@ const allResolve = () => true;
 /** The review on `line` as the UI would hand it back for a change (a placeholder for a non-review line). */
 const at = (text: string, line: number) =>
 	parseReviewLog(text, allResolve).find((e) => e.line === line) ?? { line, target: "", due: null, isDone: false };
-/** Complete or snooze the review on `line`, as it currently reads. */
+/** Complete or reschedule the review on `line`, as it currently reads. */
 const complete = (text: string, line: number) => completeReview(text, at(text, line), TODAY).text;
-const snooze = (text: string, line: number, due: string) => snoozeReview(text, at(text, line), due).text;
+const reschedule = (text: string, line: number, due: string) => rescheduleReview(text, at(text, line), due).text;
 
 const FILE = [
 	HEADER,
@@ -36,12 +36,12 @@ const FILE = [
 ].join("\n");
 
 describe("parsing", () => {
-	it("an open line yields its target, kind, due date and why", () => {
+	it("an open line yields its target, kind, due date and memo", () => {
 		const [, mba] = parseReviewLog(FILE, allResolve);
 		expect(mba).toMatchObject({
 			target: "MBA purchase",
 			kind: "note",
-			why: "was it worth it?",
+			memo: "was it worth it?",
 			due: "2027-03-15",
 			done: null,
 			isDone: false,
@@ -49,8 +49,8 @@ describe("parsing", () => {
 		});
 	});
 
-	it("an open line without why has an empty why", () => {
-		expect(parseReviewLog(FILE, allResolve)[0]).toMatchObject({ target: "waymo", why: "", due: "2025-05-23" });
+	it("an open line without a memo has an empty memo", () => {
+		expect(parseReviewLog(FILE, allResolve)[0]).toMatchObject({ target: "waymo", memo: "", due: "2025-05-23" });
 	});
 
 	it("a done line yields both due and done dates", () => {
@@ -109,7 +109,7 @@ describe("parsing", () => {
 			const resolvesNoteOnly = (t: string) => !t.includes("#");
 			const [e] = parseReviewLog(`- [ ] [[${target}]] why due:: 2027-01-01`, resolvesNoteOnly);
 			expect(e?.invalid).toContain(target);
-			expect(e).toMatchObject({ target, due: "2027-01-01", why: "why" });
+			expect(e).toMatchObject({ target, due: "2027-01-01", memo: "why" });
 		},
 	);
 
@@ -285,8 +285,8 @@ describe("add", () => {
 		expect(addReview("", { target: "waymo", due: "2027-01-01" })).toBe(`${HEADER}\n- [ ] [[waymo]] due:: 2027-01-01\n`);
 	});
 
-	it("writes the why between the link and due::", () => {
-		expect(addReview("", { target: "MBA", why: "worth it?", due: "2027-01-01" })).toContain("- [ ] [[MBA]] worth it? due:: 2027-01-01\n");
+	it("writes the memo between the link and due::", () => {
+		expect(addReview("", { target: "MBA", memo: "worth it?", due: "2027-01-01" })).toContain("- [ ] [[MBA]] worth it? due:: 2027-01-01\n");
 	});
 
 	it("appends at the end and preserves every other line byte-for-byte", () => {
@@ -305,9 +305,9 @@ describe("add", () => {
 	});
 
 	it("produces a line that parses back to the same review", () => {
-		const text = addReview("", { target: "note#^abc", why: "  multi\nline  ", due: "2027-01-01" });
+		const text = addReview("", { target: "note#^abc", memo: "  multi\nline  ", due: "2027-01-01" });
 		expect(parseReviewLog(text, allResolve)).toEqual([
-			expect.objectContaining({ target: "note#^abc", kind: "block", why: "multi line", due: "2027-01-01", isDone: false, invalid: null }),
+			expect.objectContaining({ target: "note#^abc", kind: "block", memo: "multi line", due: "2027-01-01", isDone: false, invalid: null }),
 		]);
 	});
 });
@@ -338,35 +338,35 @@ describe("complete", () => {
 	});
 });
 
-describe("snooze", () => {
-	it("rewrites only due::, keeping the link and the why", () => {
-		const out = snooze(FILE, 4, "2027-06-01");
+describe("reschedule", () => {
+	it("rewrites only due::, keeping the link and the memo", () => {
+		const out = reschedule(FILE, 4, "2027-06-01");
 		expect(out).toBe(FILE.replace("was it worth it? due:: 2027-03-15", "was it worth it? due:: 2027-06-01"));
 	});
 
 	it("moves the review to the new date", () => {
-		const out = snooze(FILE, 2, "2027-01-05");
+		const out = reschedule(FILE, 2, "2027-01-05");
 		expect(dashboardGroups(parseReviewLog(out, allResolve), TODAY).upcoming.map((e) => e.target)).toContain("waymo");
 	});
 
 	it("repairs a line with an unreadable due date", () => {
-		const out = snooze("- [ ] [[a]] why due:: someday\n", 0, "2027-01-05");
+		const out = reschedule("- [ ] [[a]] why due:: someday\n", 0, "2027-01-05");
 		expect(out).toBe("- [ ] [[a]] why due:: 2027-01-05\n");
-		expect(parseReviewLog(out, allResolve)[0]).toMatchObject({ due: "2027-01-05", why: "why", invalid: null });
+		expect(parseReviewLog(out, allResolve)[0]).toMatchObject({ due: "2027-01-05", memo: "why", invalid: null });
 	});
 
 	it("repairs a line with an empty due:: field", () => {
-		expect(snooze("- [ ] [[a]] due::", 0, "2027-01-05")).toBe("- [ ] [[a]] due:: 2027-01-05");
+		expect(reschedule("- [ ] [[a]] due::", 0, "2027-01-05")).toBe("- [ ] [[a]] due:: 2027-01-05");
 	});
 
 	it("repairs a line with no due:: by adding one at the end", () => {
-		const out = snooze("- [ ] [[a]] look again  \r\n", 0, "2027-01-05");
+		const out = reschedule("- [ ] [[a]] look again  \r\n", 0, "2027-01-05");
 		expect(out).toBe("- [ ] [[a]] look again due:: 2027-01-05\r\n");
-		expect(parseReviewLog(out, allResolve)[0]).toMatchObject({ why: "look again", due: "2027-01-05", invalid: null });
+		expect(parseReviewLog(out, allResolve)[0]).toMatchObject({ memo: "look again", due: "2027-01-05", invalid: null });
 	});
 
 	it("leaves the file unchanged for a line that isn't a review", () => {
-		expect(snooze(FILE, 0, "2027-01-05")).toBe(FILE);
+		expect(reschedule(FILE, 0, "2027-01-05")).toBe(FILE);
 	});
 });
 
@@ -376,13 +376,13 @@ describe("changes to a line that moved on", () => {
 
 	it("a change to the review as last read goes through", () => {
 		expect(completeReview(LOG, first!, TODAY)).toEqual({ text: complete(LOG, 0), error: null });
-		expect(snoozeReview(LOG, second!, "2027-01-01").error).toBeNull();
+		expect(rescheduleReview(LOG, second!, "2027-01-01").error).toBeNull();
 	});
 
 	it("leaves the file unchanged when another review of the same target now sits on that line", () => {
 		const edited = LOG.split("\n").slice(1).join("\n");
 		expect(completeReview(edited, first!, TODAY)).toEqual({ text: edited, error: "changed" });
-		expect(snoozeReview(edited, first!, "2027-01-01")).toEqual({ text: edited, error: "changed" });
+		expect(rescheduleReview(edited, first!, "2027-01-01")).toEqual({ text: edited, error: "changed" });
 	});
 
 	it("leaves the file unchanged when the line's due date changed", () => {
@@ -393,7 +393,7 @@ describe("changes to a line that moved on", () => {
 	it("leaves the file unchanged when the review was ticked meanwhile", () => {
 		const ticked = complete(LOG, 0);
 		expect(completeReview(ticked, first!, TODAY)).toEqual({ text: ticked, error: "changed" });
-		expect(snoozeReview(ticked, first!, "2027-01-01")).toEqual({ text: ticked, error: "changed" });
+		expect(rescheduleReview(ticked, first!, "2027-01-01")).toEqual({ text: ticked, error: "changed" });
 	});
 
 	it("leaves the file unchanged when the line is no longer a review", () => {
@@ -405,8 +405,8 @@ describe("changes to a line that moved on", () => {
 		expect(completeReview(LOG, broken!, TODAY)).toEqual({ text: LOG, error: "noDue" });
 	});
 
-	it("can still snooze a review without a readable due date", () => {
-		expect(snoozeReview(LOG, broken!, "2027-01-01")).toEqual({ text: LOG.replace("someday", "2027-01-01"), error: null });
+	it("can still reschedule a review without a readable due date", () => {
+		expect(rescheduleReview(LOG, broken!, "2027-01-01")).toEqual({ text: LOG.replace("someday", "2027-01-01"), error: null });
 	});
 });
 
@@ -426,7 +426,7 @@ describe("open reviews for a note", () => {
 
 	it("includes the note's own, block and heading reviews, oldest due first", () => {
 		const open = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
-		expect(open.map((e) => e.why)).toEqual(["block", "note", "again", "heading"]);
+		expect(open.map((e) => e.memo)).toEqual(["block", "note", "again", "heading"]);
 	});
 
 	it("leaves out done reviews, invalid lines and other notes' reviews", () => {
@@ -449,6 +449,6 @@ describe("open reviews for a note", () => {
 		const [oldest] = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
 		const out = completeReview(LOG, oldest!, TODAY).text;
 		const after = openReviewsForNote(parseReviewLog(out, allResolve), isWaymo);
-		expect(after.map((e) => e.why)).toEqual(["note", "again", "heading"]);
+		expect(after.map((e) => e.memo)).toEqual(["note", "again", "heading"]);
 	});
 });

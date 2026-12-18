@@ -12,9 +12,9 @@ reviewed: [2026-12-17]          # history
 ## Features
 
 - **Set review date…** opens a window with quick picks (`1d` `1w` `1m` `3m` `6m` `1y`) and a text field for things like `45d`, `2w` or `2027-06-01`.
-- **Snooze review…** moves the date without recording a review.
+- **Reschedule review…** moves the date without recording a review.
 - **Mark note as reviewed** adds today to `reviewed` and clears `review`.
-- **Review dashboard**, opened from the ribbon or a command, lists overdue, due today, invalid date, upcoming and completed reviews, with ✓ (mark reviewed) and ⏰ (snooze) buttons.
+- **Review dashboard**, opened from the ribbon or a command, lists overdue, due today, invalid date, upcoming and completed reviews, with ✓ (mark reviewed) and ⏰ (reschedule) buttons.
 - **Daily note block:** add this to your daily note template:
   ````
   ```review

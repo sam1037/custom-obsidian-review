@@ -2,15 +2,15 @@ import { Notice, TFile, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { dueLabel, shortDate, sinceLabel, today } from "./dates";
 import { DatePickerModal } from "./modal";
-import { ReviewEntry, ReviewStatus, targetLabel, timesReviewed } from "./reviewlog";
+import { ReviewItem, ReviewStatus, targetLabel, timesReviewed } from "./reviewlog";
 
 const CHANGE_ERRORS = {
 	changed: "The review file changed; try again.",
-	noDue: "Give this review a date first: click its label to snooze it.",
+	noDue: "Give this review a date first: click its label to reschedule it.",
 } as const;
 
 /** A clickable link to a review's target (Cmd/Ctrl-click opens in a new tab). */
-function renderLink(plugin: ReviewLaterPlugin, parent: HTMLElement, entry: ReviewEntry): void {
+function renderLink(plugin: ReviewLaterPlugin, parent: HTMLElement, entry: ReviewItem): void {
 	const a = parent.createEl("a", { text: targetLabel(entry.target), cls: "review-later-title", href: entry.target });
 	a.addEventListener("click", (e) => {
 		e.preventDefault();
@@ -23,8 +23,8 @@ function folderName(file: TFile | null): string {
 	return !parent || parent.isRoot() ? "" : parent.name;
 }
 
-/** Shared row: [checkbox] title / grey why line ............ folder  date */
-function row(plugin: ReviewLaterPlugin, list: HTMLElement, cls: string, entry: ReviewEntry): { check: HTMLElement; meta: HTMLElement } {
+/** Shared row: [checkbox] title / grey memo line ............ folder  date */
+function row(plugin: ReviewLaterPlugin, list: HTMLElement, cls: string, entry: ReviewItem): { check: HTMLElement; meta: HTMLElement } {
 	const el = list.createDiv({ cls: `review-later-row ${cls}` });
 	const check = el.createDiv({ cls: "review-later-check", attr: { role: "checkbox", tabindex: "0" } });
 	const body = el.createDiv({ cls: "review-later-body" });
@@ -32,7 +32,7 @@ function row(plugin: ReviewLaterPlugin, list: HTMLElement, cls: string, entry: R
 
 	const file = plugin.store.resolveFile(entry.target);
 	renderLink(plugin, body, entry);
-	if (entry.why) body.createDiv({ cls: "review-later-why", text: entry.why });
+	if (entry.memo) body.createDiv({ cls: "review-later-memo", text: entry.memo });
 	const folder = folderName(file);
 	if (folder) meta.createSpan({ cls: "review-later-folder", text: folder });
 	return { check, meta };
@@ -52,7 +52,7 @@ function onActivate(el: HTMLElement, action: () => void): void {
 }
 
 /** Mark a review done today; with `confirm`, say so in a notice. Problems are shown as notices. */
-export function completeEntry(plugin: ReviewLaterPlugin, entry: ReviewEntry, { confirm = false } = {}): void {
+export function completeEntry(plugin: ReviewLaterPlugin, entry: ReviewItem, { confirm = false } = {}): void {
 	void plugin.store
 		.complete(entry, today())
 		.then((error) => {
@@ -62,12 +62,12 @@ export function completeEntry(plugin: ReviewLaterPlugin, entry: ReviewEntry, { c
 		.catch((e: unknown) => new Notice(`Couldn't complete review: ${String(e)}`));
 }
 
-function snooze(plugin: ReviewLaterPlugin, entry: ReviewEntry): void {
-	new DatePickerModal(plugin.app, `Snooze “${targetLabel(entry.target)}” to…`, (due) => {
+function reschedule(plugin: ReviewLaterPlugin, entry: ReviewItem): void {
+	new DatePickerModal(plugin.app, `Reschedule “${targetLabel(entry.target)}” to…`, (due) => {
 		void plugin.store
-			.snooze(entry, due)
+			.reschedule(entry, due)
 			.then((error) => new Notice(error ? CHANGE_ERRORS[error] : `Review moved to ${due}`))
-			.catch((e: unknown) => new Notice(`Couldn't snooze review: ${String(e)}`));
+			.catch((e: unknown) => new Notice(`Couldn't reschedule review: ${String(e)}`));
 	}).open();
 }
 
@@ -77,7 +77,7 @@ export interface RowOptions {
 }
 
 /** One review row; `status` comes from the review log's statusOf. */
-export function renderRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry, status: ReviewStatus, options: RowOptions = {}): void {
+export function renderRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewItem, status: ReviewStatus, options: RowOptions = {}): void {
 	if (status === "completed") renderCompletedRow(plugin, list, entry, options);
 	else renderScheduledRow(plugin, list, entry, status, options);
 }
@@ -90,7 +90,7 @@ function renderDate(meta: HTMLElement, date: string | null | undefined, options:
 function renderScheduledRow(
 	plugin: ReviewLaterPlugin,
 	list: HTMLElement,
-	entry: ReviewEntry,
+	entry: ReviewItem,
 	status: Exclude<ReviewStatus, "completed">,
 	options: RowOptions,
 ): void {
@@ -102,13 +102,13 @@ function renderScheduledRow(
 	const due = meta.createEl("button", {
 		cls: "review-later-due",
 		text: entry.invalid || !entry.due ? "Invalid" : dueLabel(entry.due),
-		attr: { "aria-label": `${entry.invalid ?? entry.due ?? ""} · click to snooze` },
+		attr: { "aria-label": `${entry.invalid ?? entry.due ?? ""} · click to reschedule` },
 	});
-	onActivate(due, () => snooze(plugin, entry));
+	onActivate(due, () => reschedule(plugin, entry));
 }
 
 /** A completed review: checked box, greyed title, when it was done. */
-function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry, options: RowOptions): void {
+function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewItem, options: RowOptions): void {
 	const { check, meta } = row(plugin, list, "is-completed", entry);
 	check.addClass("is-checked");
 	check.setAttr("aria-checked", "true");

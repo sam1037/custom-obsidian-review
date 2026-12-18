@@ -150,21 +150,21 @@ export default class ReviewLaterPlugin extends Plugin {
 		new DatePickerModal(
 			this.app,
 			`Review “${label}” in…`,
-			(due, why) => {
+			(due, memo) => {
 				let prepared = false;
 				void Promise.resolve()
 					.then(() => {
 						beforeSave?.();
 						prepared = true;
 					})
-					.then(() => this.store.add({ target: this.store.linkTarget(file, subpath), due, why }))
+					.then(() => this.store.add({ target: this.store.linkTarget(file, subpath), due, memo }))
 					.then(() => new Notice(`Review set for ${due}`))
 					.catch((e: unknown) => {
 						if (prepared) onSaveFailed?.();
 						new Notice(`Couldn't save review: ${String(e)}`);
 					});
 			},
-			{ askWhy: true },
+			{ askMemo: true },
 		).open();
 	}
 

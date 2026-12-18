@@ -1,5 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
-import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewEntry, ReviewRef, planImport, addReview, completeReview, openReviewsForNote, parseReviewLog, snoozeReview } from "./reviewlog";
+import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, openReviewsForNote, parseReviewLog, rescheduleReview } from "./reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,
@@ -7,7 +7,7 @@ import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewEntry, ReviewRef,
  */
 export class ReviewStore {
 	/** Parsed entries from the last load. */
-	entries: ReviewEntry[] = [];
+	entries: ReviewItem[] = [];
 
 	constructor(
 		private app: App,
@@ -39,7 +39,7 @@ export class ReviewStore {
 	}
 
 	/** Open reviews of `file` (its own, its blocks' and its headings'), oldest due first. */
-	openReviewsFor(file: TFile): ReviewEntry[] {
+	openReviewsFor(file: TFile): ReviewItem[] {
 		return openReviewsForNote(
 			this.entries,
 			(linkpath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, this.path)?.path === file.path,
@@ -47,7 +47,7 @@ export class ReviewStore {
 	}
 
 	/** Re-read the log file and re-parse it. */
-	async load(): Promise<ReviewEntry[]> {
+	async load(): Promise<ReviewItem[]> {
 		const file = this.file();
 		const text = file ? await this.app.vault.cachedRead(file) : "";
 		this.entries = parseReviewLog(text, (t) => this.resolves(t));
@@ -66,8 +66,8 @@ export class ReviewStore {
 	}
 
 	/** Move a review to a new due date (also repairs an invalid line). Returns why it didn't, or null when it did. */
-	async snooze(entry: ReviewRef, due: string): Promise<ChangeResult["error"]> {
-		return this.change((text) => snoozeReview(text, entry, due));
+	async reschedule(entry: ReviewRef, due: string): Promise<ChangeResult["error"]> {
+		return this.change((text) => rescheduleReview(text, entry, due));
 	}
 
 	private async change(apply: (text: string) => ChangeResult): Promise<ChangeResult["error"]> {

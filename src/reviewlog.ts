@@ -1,7 +1,7 @@
 /**
  * The review log: one markdown file, one review per line.
  *
- *   - [ ] [[target]] optional why due:: YYYY-MM-DD done:: YYYY-MM-DD
+ *   - [ ] [[target]] optional memo due:: YYYY-MM-DD done:: YYYY-MM-DD
  *
  * Pure module (no Obsidian imports): it parses the file text, answers queries,
  * and returns new file text for changes. Every change rewrites only its own line.
@@ -18,13 +18,13 @@ export const HEADER = "%% Managed by Review Later. You can edit by hand: one rev
 
 export type TargetKind = "note" | "block" | "heading";
 
-export interface ReviewEntry {
+export interface ReviewItem {
 	/** 0-based line number in the file; identifies the entry for changes. */
 	line: number;
 	/** Link target without alias, e.g. "note", "note#^abc", "note#Heading". Empty if the line has no link. */
 	target: string;
 	kind: TargetKind;
-	why: string;
+	memo: string;
 	/** ISO date, or null when missing or unreadable. */
 	due: string | null;
 	/** ISO date when done; a hand-ticked line without done:: counts as done on its due date. */
@@ -47,7 +47,7 @@ function kindOf(target: string): TargetKind {
 	return target.startsWith("^", hash + 1) ? "block" : "heading";
 }
 
-function parseLine(text: string, line: number, resolve: LinkResolver): ReviewEntry | null {
+function parseLine(text: string, line: number, resolve: LinkResolver): ReviewItem | null {
 	const task = TASK.exec(text.replace(/\r$/, ""));
 	if (!task) return null;
 	const isDone = (task[1] ?? " ").toLowerCase() === "x";
@@ -60,7 +60,7 @@ function parseLine(text: string, line: number, resolve: LinkResolver): ReviewEnt
 
 	const link = LINK.exec(beforeFields);
 	const target = (link?.[1] ?? "").split("|")[0]?.trim() ?? "";
-	const why = link ? beforeFields.slice(link.index + link[0].length).trim() : "";
+	const memo = link ? beforeFields.slice(link.index + link[0].length).trim() : "";
 
 	const rawDue = fields.due;
 	const due = rawDue !== undefined && isIsoDate(rawDue) ? rawDue : null;
@@ -75,12 +75,12 @@ function parseLine(text: string, line: number, resolve: LinkResolver): ReviewEnt
 	else if (isDone && rawDone !== undefined && !doneOk) invalid = `Unreadable done date: ${rawDone}`;
 	else if (!resolve(target)) invalid = `Link doesn't resolve: ${target}`;
 
-	return { line, target, kind: kindOf(target), why, due, done, isDone, invalid };
+	return { line, target, kind: kindOf(target), memo, due, done, isDone, invalid };
 }
 
 /** Parse every review line in the file. Non-review lines are skipped (and left untouched by changes). */
-export function parseReviewLog(text: string, resolve: LinkResolver): ReviewEntry[] {
-	const entries: ReviewEntry[] = [];
+export function parseReviewLog(text: string, resolve: LinkResolver): ReviewItem[] {
+	const entries: ReviewItem[] = [];
 	text.split("\n").forEach((l, i) => {
 		const e = parseLine(l, i, resolve);
 		if (e) entries.push(e);
@@ -92,20 +92,20 @@ export function parseReviewLog(text: string, resolve: LinkResolver): ReviewEntry
 export type ReviewStatus = "overdue" | "dueToday" | "upcoming" | "invalid" | "completed";
 
 /** Classify one review relative to today. */
-export function statusOf(entry: ReviewEntry, today: string): ReviewStatus {
+export function statusOf(entry: ReviewItem, today: string): ReviewStatus {
 	if (entry.invalid || !entry.due) return "invalid";
 	if (entry.isDone) return "completed";
 	if (entry.due < today) return "overdue";
 	return entry.due === today ? "dueToday" : "upcoming";
 }
 
-export type DashboardGroups = Record<ReviewStatus, ReviewEntry[]>;
+export type DashboardGroups = Record<ReviewStatus, ReviewItem[]>;
 
-const byDueAsc = (a: ReviewEntry, b: ReviewEntry) => (a.due ?? "").localeCompare(b.due ?? "") || a.line - b.line;
-const byDoneDesc = (a: ReviewEntry, b: ReviewEntry) => (b.done ?? "").localeCompare(a.done ?? "") || a.line - b.line;
+const byDueAsc = (a: ReviewItem, b: ReviewItem) => (a.due ?? "").localeCompare(b.due ?? "") || a.line - b.line;
+const byDoneDesc = (a: ReviewItem, b: ReviewItem) => (b.done ?? "").localeCompare(a.done ?? "") || a.line - b.line;
 
 /** Group entries for the dashboard relative to today. Open items sort by due ascending, completed by done descending. */
-export function dashboardGroups(entries: ReviewEntry[], today: string): DashboardGroups {
+export function dashboardGroups(entries: ReviewItem[], today: string): DashboardGroups {
 	const g: DashboardGroups = { overdue: [], dueToday: [], upcoming: [], invalid: [], completed: [] };
 	for (const e of entries) g[statusOf(e, today)].push(e);
 	g.overdue.sort(byDueAsc);
@@ -116,7 +116,7 @@ export function dashboardGroups(entries: ReviewEntry[], today: string): Dashboar
 }
 
 /** How many done reviews `target` has in all: the "k×" on completed rows. */
-export function timesReviewed(entries: ReviewEntry[], target: string): number {
+export function timesReviewed(entries: ReviewItem[], target: string): number {
 	return entries.filter((e) => e.isDone && e.target === target).length;
 }
 
@@ -138,7 +138,7 @@ export interface ReviewCounts {
 }
 
 /** Counts for the startup/day-rollover notice and the status bar. */
-export function reviewCounts(entries: ReviewEntry[], today: string): ReviewCounts {
+export function reviewCounts(entries: ReviewItem[], today: string): ReviewCounts {
 	const g = dashboardGroups(entries, today);
 	return {
 		dueToday: g.dueToday.length,
@@ -149,7 +149,7 @@ export function reviewCounts(entries: ReviewEntry[], today: string): ReviewCount
 }
 
 /** Open and done items due on the given date. Overdue items are not carried forward. */
-export function itemsForDate(entries: ReviewEntry[], date: string): ReviewEntry[] {
+export function itemsForDate(entries: ReviewItem[], date: string): ReviewItem[] {
 	return entries.filter((e) => e.due === date);
 }
 
@@ -158,7 +158,7 @@ export function itemsForDate(entries: ReviewEntry[], date: string): ReviewEntry[
  * `isNote` gets each target's link path (no `#subpath`) and answers whether it opens that note.
  * Done reviews and invalid lines are left out.
  */
-export function openReviewsForNote(entries: ReviewEntry[], isNote: (linkpath: string) => boolean): ReviewEntry[] {
+export function openReviewsForNote(entries: ReviewItem[], isNote: (linkpath: string) => boolean): ReviewItem[] {
 	return entries
 		.filter((e) => !e.isDone && !e.invalid && e.due && isNote(e.target.split("#")[0] ?? ""))
 		.sort(byDueAsc);
@@ -167,7 +167,7 @@ export function openReviewsForNote(entries: ReviewEntry[], isNote: (linkpath: st
 export interface NewReview {
 	target: string;
 	due: string;
-	why?: string;
+	memo?: string;
 }
 
 /** Append whole lines at the end of the file, creating the header if the file is empty. */
@@ -179,8 +179,8 @@ function appendLines(text: string, lines: string[]): string {
 
 /** Append a review line at the end of the file, creating the header if the file is empty. */
 export function addReview(text: string, review: NewReview): string {
-	const why = (review.why ?? "").replace(/\s+/g, " ").trim();
-	return appendLines(text, [`- [ ] [[${review.target}]]${why ? ` ${why}` : ""} due:: ${review.due}`]);
+	const memo = (review.memo ?? "").replace(/\s+/g, " ").trim();
+	return appendLines(text, [`- [ ] [[${review.target}]]${memo ? ` ${memo}` : ""} due:: ${review.due}`]);
 }
 
 /** Apply `change` to one review line, keeping its line ending. Other lines, and non-review lines, are left as they are. */
@@ -203,7 +203,7 @@ function setField(content: string, name: "due" | "done", value: string): string 
 }
 
 /** Identifies a review as last read: a change applies only while its line still holds this review. */
-export type ReviewRef = Pick<ReviewEntry, "line" | "target" | "due" | "isDone">;
+export type ReviewRef = Pick<ReviewItem, "line" | "target" | "due" | "isDone">;
 
 /**
  * New file text after a change. On error the text is unchanged:
@@ -216,7 +216,7 @@ export interface ChangeResult {
 }
 
 /** The entry on `ref.line` now, if it is still the same review (same target, due date and done state). */
-function stillThere(text: string, ref: ReviewRef): ReviewEntry | null {
+function stillThere(text: string, ref: ReviewRef): ReviewItem | null {
 	const current = parseLine(text.split("\n")[ref.line] ?? "", ref.line, () => true);
 	const same = current && current.target === ref.target && current.due === ref.due && current.isDone === ref.isDone;
 	return same ? current : null;
@@ -231,7 +231,7 @@ export function completeReview(text: string, ref: ReviewRef, today: string): Cha
 }
 
 /** Move a review to `due`, rewriting due:: only. Gives an invalid line a valid date. */
-export function snoozeReview(text: string, ref: ReviewRef, due: string): ChangeResult {
+export function rescheduleReview(text: string, ref: ReviewRef, due: string): ChangeResult {
 	if (!stillThere(text, ref)) return { text, error: "changed" };
 	return { text: rewriteLine(text, ref.line, (c) => setField(c, "due", due)), error: null };
 }
