@@ -19,7 +19,25 @@
 .review-later-footer {
 	display: flex;
 	justify-content: flex-end;
+	gap: var(--size-4-2);
 	margin-top: var(--size-4-3);
+}
+
+/* Far left, away from Set/Save. */
+.review-later-delete {
+	margin-right: auto;
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+
+.review-later-delete-icon {
+	display: flex;
+}
+
+.review-later-delete-icon svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
 }
 
 /* ---- Dashboard / rows (TickTick-style list) ---- */

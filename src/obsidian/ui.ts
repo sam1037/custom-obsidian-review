@@ -73,22 +73,58 @@ function save(plugin: ReviewLaterPlugin, item: ReviewItem, changes: ReviewItemCh
 		.catch((e: unknown) => new Notice(`Couldn't save review item: ${String(e)}`));
 }
 
+/** How long the "Deleted …" notice, with its Undo button, stays up. */
+const UNDO_MS = 8000;
+
+/** Delete a review item, then offer Undo in a notice. */
+function deleteItem(plugin: ReviewLaterPlugin, item: ReviewItem): void {
+	void plugin.store
+		.delete(item)
+		.then((deleted) => {
+			if (!deleted) return void new Notice(CHANGE_ERRORS.changed);
+			const message = createFragment((f) => {
+				f.appendText(`Deleted “${itemLabel(item)}” `);
+				const undo = f.createEl("button", { text: "Undo", cls: "review-later-undo" });
+				undo.addEventListener("click", (e) => {
+					e.stopPropagation();
+					notice.hide();
+					plugin.store.restore(deleted).catch((err: unknown) => new Notice(`Couldn't undo: ${String(err)}`));
+				});
+			});
+			const notice = new Notice(message, UNDO_MS);
+		})
+		.catch((e: unknown) => new Notice(`Couldn't delete review item: ${String(e)}`));
+}
+
+/** A review item's name in a window title or notice; a line without a link has no target to name. */
+function itemLabel(item: ReviewItem): string {
+	return targetLabel(item.target) || "review item";
+}
+
 /** Due label click: pick a new date only. */
 function reschedule(plugin: ReviewLaterPlugin, item: ReviewItem): void {
 	new DatePickerModal(plugin.app, `Reschedule “${targetLabel(item.target)}” to…`, (due) => save(plugin, item, { due })).open();
 }
 
-/** Right-click on an open row: the "Review … in…" window, starting from the item's date and memo. */
-function editOpenItem(plugin: ReviewLaterPlugin, item: ReviewItem, due: string): void {
-	new DatePickerModal(plugin.app, `Review “${targetLabel(item.target)}” in…`, (newDue, memo) => save(plugin, item, { due: newDue, memo }), {
+/** Right-click on an open or invalid row: the "Review … in…" window, starting from the item's date (if any) and memo, with Delete. */
+function editOpenItem(plugin: ReviewLaterPlugin, item: ReviewItem): void {
+	new DatePickerModal(plugin.app, `Review “${itemLabel(item)}” in…`, (newDue, memo) => save(plugin, item, { due: newDue, memo }), {
 		askMemo: true,
-		current: { due, memo: item.memo },
+		current: { due: item.due ?? "", memo: item.memo },
+		onDelete: () => deleteItem(plugin, item),
 	}).open();
 }
 
 /** Right-click on a done row: only the memo can change. */
 function editDoneItem(plugin: ReviewLaterPlugin, item: ReviewItem, done: string): void {
-	new MemoModal(plugin.app, `Memo for “${targetLabel(item.target)}”`, `Reviewed ${longDate(done)}`, item.memo, (memo) => save(plugin, item, { memo })).open();
+	new MemoModal(
+		plugin.app,
+		`Memo for “${itemLabel(item)}”`,
+		`Reviewed ${longDate(done)}`,
+		item.memo,
+		(memo) => save(plugin, item, { memo }),
+		() => deleteItem(plugin, item),
+	).open();
 }
 
 /** Open `edit` on right-click (long-press on Android), instead of any other context menu. */
@@ -125,8 +161,7 @@ function renderScheduledRow(
 		attr: { "aria-label": `${item.invalid ?? item.due ?? ""} · click to reschedule` },
 	});
 	onActivate(due, () => reschedule(plugin, item));
-	const itemDue = item.due;
-	if (status !== "invalid" && itemDue) onRightClick(el, () => editOpenItem(plugin, item, itemDue));
+	onRightClick(el, () => editOpenItem(plugin, item));
 }
 
 /** A completed review: checked box, greyed title, when it was done. */

@@ -283,6 +283,30 @@ export function editReviewItem(text: string, ref: ReviewRef, changes: ReviewItem
 	};
 }
 
+/** A deleted line exactly as it was, and where it was, so undo can put it back. */
+export interface DeletedLine {
+	line: number;
+	text: string;
+}
+
+/** Delete a review item: remove its line. Other lines are untouched. */
+export function deleteReviewItem(text: string, ref: ReviewRef): ChangeResult & { deleted: DeletedLine | null } {
+	if (!stillThere(text, ref)) return { text, error: "changed", deleted: null };
+	const lines = text.split("\n");
+	const [removed] = lines.splice(ref.line, 1);
+	return { text: lines.join("\n"), error: null, deleted: { line: ref.line, text: removed ?? "" } };
+}
+
+/** Undo a delete: put the line back where it was, or at the end if the file no longer reaches that far. */
+export function restoreDeleted(text: string, deleted: DeletedLine): string {
+	const lines = text.split("\n");
+	// A final "" is the text after the last newline, not a line of its own.
+	const lineCount = lines.at(-1) === "" ? lines.length - 1 : lines.length;
+	if (deleted.line > lineCount) return appendLines(text, [deleted.text]);
+	lines.splice(deleted.line, 0, deleted.text);
+	return lines.join("\n");
+}
+
 // ---------- import from the old Review plugin ----------
 // The old plugin wrote `- [ ] Review: [[X]]` lines into the daily note of the review date.
 // Open lines become reviews due on that date; ticked lines become done reviews with done = due.

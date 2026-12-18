@@ -58,6 +58,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
 39. As a migrating user, I want the import to leave my old daily-note lines untouched, so that nothing in 600+ daily notes is rewritten.
 40. As a mobile user, I want the plugin to work on my phone through Sync, so that I can review wherever I'm reading.
 41. As a user, I want to install and update the plugin through BRAT, so that I don't copy files around by hand.
+42. As a note-taker, I want to delete a review item I set by mistake or for testing, with a short chance to undo it, so that the dashboard only shows reviews I mean.
 
 ## Implementation Decisions
 
@@ -96,6 +97,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
 - Changes, each returning the new file text:
   - add (append at end, creating the header if the file is empty);
   - complete (`[x]` plus `done::` today);
+  - delete a review item: remove its line, leaving every other line byte-for-byte, and return the deleted line with its position; undo puts that exact line back at the same position, or at the end if the file no longer reaches that far;
   - edit a review item: reschedule (rewrite `due::` only; works on invalid lines too, which gives them a valid date) and/or replace the memo (only the text between the link and the fields; empty text removes it), in one change. Memo text is kept to one line, and `due::`/`done::` inside it are softened to one colon so they can't read as fields.
 - Date input parsing, tried in this order:
   1. short duration `<n>d|w|m|y`, counted from today; month arithmetic clamps to the month's end;
@@ -131,7 +133,8 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   - Rows: a rounded checkbox (tick = complete, the same grey for every section), the title link, the folder name in grey and a relative due label. The label is blue normally, red when overdue and orange when invalid; clicking it reschedules.
   - Completed rows show a ticked box, a greyed title and "N Days Ago · k×".
   - Clicking a title opens its target in the dashboard's own tab, like a browser link, so Back returns to the dashboard; Cmd/Ctrl-click opens it in a new tab.
-  - Right-clicking an open row (long-press on Android) opens the same window as **Review this note…**, starting from the item's due date and memo; **Set** saves both in one write. The item's own due date is accepted even when it's past, so an overdue item's memo can change alone. Right-clicking a completed row opens a memo-only window headed "Reviewed Mon, Dec 15, 2026". Invalid rows do nothing. iOS has no long-press, so there the due label is the way to reschedule.
+  - Right-clicking an open or invalid row (long-press on Android) opens the same window as **Review this note…**, starting from the item's due date (empty if it has none) and memo; **Set** saves both in one write. The item's own due date is accepted even when it's past, so an overdue item's memo can change alone. Right-clicking a completed row opens a memo-only window headed "Reviewed Mon, Dec 15, 2026". iOS has no long-press, so there the due label is the way to reschedule.
+  - Both edit windows have a red bin + **Delete** button on the far left of the footer, away from Set/Save; it never shows when creating a review item. One click deletes and closes the window, then a notice "Deleted “X”" offers **Undo** for 8 seconds. There's no confirmation step, because undo covers a slip.
   - In these windows each field selects its whole value the first time it gets focus, so typing replaces it. The date preview reads "Fri, Dec 20, 2026 (2 Days Left)".
 - The ```` ```review``` ```` code block for the daily-note template:
   - takes the note's date from its filename, using the core Daily Notes format, with an override setting;
@@ -160,6 +163,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   9. Add appends at the end, creates the header in an empty file, and allows duplicates.
   10. Complete sets `[x]` and `done::` to today, changing only that line.
   11. Rescheduling changes only `due::`, keeping the memo and the link; rescheduling an invalid line repairs it.
+  11a. Deleting a review item removes only its line; it refuses with the file unchanged when the line no longer holds that item; undo restores the file exactly, or adds the line at the end when the file has shrunk below its position.
   11b. Editing a review item changes the date and the memo in one change; the memo edit changes only the text between the link and the fields; empty text removes it, and line breaks collapse to spaces.
   12. Date input: `1d`, `2w`, `3m`, `1y` with month-end clamping; ISO accepted; natural language relative to a fixed today, covering every reference phrase listed under Implementation Decisions (including "Jan 5" resolving to the next future Jan 5, "end of February", "mid March" and "next week"); `0d`, `soon`, impossible dates and past dates rejected.
   13. Import converts open and ticked old lines (including block links) into reviews due on their daily note's date.

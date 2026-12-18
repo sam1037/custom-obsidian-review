@@ -4,6 +4,8 @@ import {
 	addReview,
 	completeReview,
 	editReviewItem,
+	deleteReviewItem,
+	restoreDeleted,
 	dashboardGroups,
 	itemsForDate,
 	openReviewsForNote,
@@ -431,6 +433,34 @@ describe("edit memo", () => {
 	});
 });
 
+describe("delete", () => {
+	it("removes only that review item's line; every other line stays byte-for-byte", () => {
+		expect(deleteReviewItem(FILE, at(FILE, 4)).text).toBe(
+			[
+				HEADER,
+				"",
+				"- [ ] [[waymo]] due:: 2025-05-23",
+				"Some free text the user wrote.",
+				"- [x] [[money MOC#^u26z1gy]] due:: 2025-06-02 done:: 2025-06-04",
+				"- [ ] [[url shortener#Lessons learnt]] due:: 2026-12-18",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("undo puts the exact line back where it was", () => {
+		const { text, deleted } = deleteReviewItem(FILE, at(FILE, 4));
+		expect(restoreDeleted(text, deleted!)).toBe(FILE);
+	});
+
+	it("undo adds the line at the end when the file has since shrunk below where it was", () => {
+		const shrunk = "- [ ] [[a]] due:: 2026-12-01\n";
+		expect(restoreDeleted(shrunk, { line: 4, text: "- [ ] [[x]] due:: 2027-01-01" })).toBe(
+			"- [ ] [[a]] due:: 2026-12-01\n- [ ] [[x]] due:: 2027-01-01\n",
+		);
+	});
+});
+
 describe("changes to a line that moved on", () => {
 	const LOG = ["- [ ] [[a]] due:: 2026-12-01", "- [ ] [[a]] due:: 2026-12-05", "- [ ] [[b]] due:: someday"].join("\n");
 	const [first, second, broken] = parseReviewLog(LOG, allResolve);
@@ -444,6 +474,7 @@ describe("changes to a line that moved on", () => {
 		const edited = LOG.split("\n").slice(1).join("\n");
 		expect(completeReview(edited, first!, TODAY)).toEqual({ text: edited, error: "changed" });
 		expect(editReviewItem(edited, first!, { due: "2027-01-01" })).toEqual({ text: edited, error: "changed" });
+		expect(deleteReviewItem(edited, first!)).toMatchObject({ text: edited, error: "changed" });
 	});
 
 	it("leaves the file unchanged when the line's due date changed", () => {
@@ -460,6 +491,7 @@ describe("changes to a line that moved on", () => {
 	it("leaves the file unchanged when the line is no longer a review", () => {
 		const edited = LOG.replace("- [ ] [[a]] due:: 2026-12-01", "just text");
 		expect(completeReview(edited, first!, TODAY)).toEqual({ text: edited, error: "changed" });
+		expect(deleteReviewItem(edited, first!)).toMatchObject({ text: edited, error: "changed" });
 	});
 
 	it("refuses to complete a review without a readable due date", () => {

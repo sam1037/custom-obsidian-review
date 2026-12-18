@@ -1,4 +1,4 @@
-import { App, Modal, moment } from "obsidian";
+import { App, Modal, moment, setIcon } from "obsidian";
 import { DateInputResult, parseDateInput } from "../core/reviewlog";
 import { dueLabel, longDate, today } from "./dates";
 
@@ -29,11 +29,24 @@ function selectOnFirstFocus(input: HTMLInputElement): void {
 	});
 }
 
+/** A red bin + "Delete" button on the far left of a footer; one click closes the window and deletes. */
+function addDeleteButton(modal: Modal, footer: HTMLElement, onDelete: () => void): void {
+	const btn = footer.createEl("button", { cls: "mod-warning review-later-delete" });
+	setIcon(btn.createSpan({ cls: "review-later-delete-icon" }), "trash-2");
+	btn.createSpan({ text: "Delete" });
+	btn.onclick = () => {
+		modal.close();
+		onDelete();
+	};
+}
+
 export interface DatePickerOptions {
 	/** Also ask for a memo (optional free text). */
 	askMemo?: boolean;
 	/** Editing an existing review item: start from its values. Its own due date is accepted even when past. */
 	current?: { due: string; memo: string };
+	/** Editing an existing review item: show a Delete button. */
+	onDelete?: () => void;
 }
 
 /** Ask for a review date: quick-pick buttons plus a free-text field ("45d", "next friday", "2027-06-01"), and optionally a memo. */
@@ -101,6 +114,7 @@ export class DatePickerModal extends Modal {
 		}
 
 		const footer = contentEl.createDiv({ cls: "review-later-footer" });
+		if (this.options.onDelete) addDeleteButton(this, footer, this.options.onDelete);
 		const ok = footer.createEl("button", { text: "Set", cls: "mod-cta" });
 		ok.onclick = () => this.submit(input.value);
 
@@ -129,7 +143,7 @@ export class DatePickerModal extends Modal {
 	}
 }
 
-/** Edit a done review item's memo: a note line, then the prefilled memo; Enter or Save saves, and empty text removes it. */
+/** Edit a done review item's memo: a note line, then the prefilled memo; Enter or Save saves, and empty text removes it. Delete deletes the item. */
 export class MemoModal extends Modal {
 	constructor(
 		app: App,
@@ -137,6 +151,7 @@ export class MemoModal extends Modal {
 		private note: string,
 		private memo: string,
 		private onSave: (memo: string) => void,
+		private onDelete: () => void,
 	) {
 		super(app);
 	}
@@ -162,6 +177,7 @@ export class MemoModal extends Modal {
 		});
 
 		const footer = contentEl.createDiv({ cls: "review-later-footer" });
+		addDeleteButton(this, footer, this.onDelete);
 		footer.createEl("button", { text: "Save", cls: "mod-cta" }).onclick = save;
 
 		window.setTimeout(() => input.focus(), 0);

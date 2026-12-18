@@ -15,6 +15,10 @@ The note, block or heading a **Review item** points at.
 Optional free text on a **Review item** saying what to look for when it comes up.
 _Avoid_: Why, review note, comment, reason
 
+**Review dashboard**:
+The main-area tab listing every **Review item**, in sections: **Overdue**, **Next 7 days**, **Upcoming**, invalid, and done.
+_Avoid_: Review list, overview
+
 ## States
 
 **Overdue**:
@@ -35,3 +39,7 @@ Take the second look a **Review item** asks for. Marking it reviewed records tha
 **Reschedule**:
 Move an open **Review item** to a new due date without marking it done.
 _Avoid_: Snooze, change review date, postpone
+
+**Delete**:
+Remove a **Review item** from the review log for good, as if it was never scheduled. Unlike **Review**, it leaves no record.
+_Avoid_: Remove, cancel, discard

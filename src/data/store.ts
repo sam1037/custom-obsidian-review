@@ -1,5 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
-import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, editReviewItem, openReviewsForNote, parseReviewLog, ReviewItemChanges } from "../core/reviewlog";
+import { ChangeResult, DailyNote, DeletedLine, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, deleteReviewItem, editReviewItem, restoreDeleted, openReviewsForNote, parseReviewLog, ReviewItemChanges } from "../core/reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed items,
@@ -68,6 +68,25 @@ export class ReviewStore {
 	/** Reschedule and/or replace the memo of a review item in one write. Returns why it didn't, or null when it did. */
 	async edit(item: ReviewRef, changes: ReviewItemChanges): Promise<ChangeResult["error"]> {
 		return this.change((text) => editReviewItem(text, item, changes));
+	}
+
+	/** Delete a review item. Returns the deleted line for undo, or null when the file changed since it was read. */
+	async delete(item: ReviewRef): Promise<DeletedLine | null> {
+		const file = this.file();
+		if (!file) return null;
+		let deleted: DeletedLine | null = null;
+		await this.app.vault.process(file, (text) => {
+			const result = deleteReviewItem(text, item);
+			deleted = result.deleted;
+			return result.text;
+		});
+		return deleted;
+	}
+
+	/** Undo a delete: put the line back where it was. */
+	async restore(deleted: DeletedLine): Promise<void> {
+		const file = await this.ensureFile();
+		await this.app.vault.process(file, (text) => restoreDeleted(text, deleted));
 	}
 
 	private async change(apply: (text: string) => ChangeResult): Promise<ChangeResult["error"]> {
