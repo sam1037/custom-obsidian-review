@@ -125,11 +125,11 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
   - **Open review dashboard**.
   - No right-click menu entries; the user browses with Notebook Navigator.
 - "Review this block…" adds a random block ID (`^xxxxxxx`) to the line if it has none.
-- The date-picker window offers quick picks (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`), a text field with a live preview of the resolved date, and an optional "why" field.
+- The date-picker window offers quick picks (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`), a text field with a live preview of the resolved date, and an optional "why" field. A quick pick fills the text field and doesn't save; **Set** (or Enter) saves.
 - Dashboard: a custom view opened as a main-area tab, styled after TickTick's list.
   - Sections have a chevron, a title and a count; they collapse, and empty ones are hidden.
-  - Rows: a rounded checkbox (tick = complete), the title link, the folder name in grey, and a due label. The label is blue normally, red when overdue and orange when invalid; clicking it snoozes.
-  - Completed rows show a ticked box, a greyed title and "N Days Ago · k×".
+  - Rows: a rounded checkbox (tick = complete, the same grey for every section), the title link, the folder name in grey, the calendar date ("Dec 20", with the year if it isn't this year) and a due label. The label is blue normally, red when overdue and orange when invalid; clicking it snoozes.
+  - Completed rows show a ticked box, a greyed title, the done date and "N Days Ago · k×".
 - The ```` ```review``` ```` code block for the daily-note template:
   - takes the note's date from its filename, using the core Daily Notes format, with an override setting;
   - lists that date's items using the same rows;

@@ -1,6 +1,6 @@
 import { Notice, TFile, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
-import { dueLabel, sinceLabel, today } from "./dates";
+import { dueLabel, shortDate, sinceLabel, today } from "./dates";
 import { DatePickerModal } from "./modal";
 import { ReviewEntry, ReviewStatus, targetLabel, timesReviewed } from "./reviewlog";
 
@@ -71,18 +71,34 @@ function snooze(plugin: ReviewLaterPlugin, entry: ReviewEntry): void {
 	}).open();
 }
 
+export interface RowOptions {
+	/** Show the calendar date next to the relative label ("Dec 20 · 2 Days Left"). */
+	showDate?: boolean;
+}
+
 /** One review row; `status` comes from the review log's statusOf. */
-export function renderRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry, status: ReviewStatus): void {
-	if (status === "completed") renderCompletedRow(plugin, list, entry);
-	else renderScheduledRow(plugin, list, entry, status);
+export function renderRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry, status: ReviewStatus, options: RowOptions = {}): void {
+	if (status === "completed") renderCompletedRow(plugin, list, entry, options);
+	else renderScheduledRow(plugin, list, entry, status, options);
+}
+
+function renderDate(meta: HTMLElement, date: string | null | undefined, options: RowOptions): void {
+	if (options.showDate && date) meta.createSpan({ cls: "review-later-date", text: shortDate(date) });
 }
 
 /** An open (or invalid) review. */
-function renderScheduledRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry, status: Exclude<ReviewStatus, "completed">): void {
+function renderScheduledRow(
+	plugin: ReviewLaterPlugin,
+	list: HTMLElement,
+	entry: ReviewEntry,
+	status: Exclude<ReviewStatus, "completed">,
+	options: RowOptions,
+): void {
 	const { check, meta } = row(plugin, list, `is-${status}`, entry);
 	check.setAttr("aria-checked", "false");
 	check.setAttr("aria-label", "Mark reviewed");
 	onActivate(check, () => completeEntry(plugin, entry));
+	if (!entry.invalid) renderDate(meta, entry.due, options);
 	const due = meta.createEl("button", {
 		cls: "review-later-due",
 		text: entry.invalid || !entry.due ? "Invalid" : dueLabel(entry.due),
@@ -92,13 +108,14 @@ function renderScheduledRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry:
 }
 
 /** A completed review: checked box, greyed title, when it was done. */
-function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry): void {
+function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, entry: ReviewEntry, options: RowOptions): void {
 	const { check, meta } = row(plugin, list, "is-completed", entry);
 	check.addClass("is-checked");
 	check.setAttr("aria-checked", "true");
 	setIcon(check, "check");
 	const done = entry.done ?? "";
 	const times = timesReviewed(plugin.store.entries, entry.target);
+	renderDate(meta, entry.done, options);
 	meta.createSpan({
 		cls: "review-later-due",
 		text: `${sinceLabel(done)} · ${times}×`,

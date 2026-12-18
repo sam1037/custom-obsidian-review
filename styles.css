@@ -107,9 +107,6 @@
 .review-later-check:hover {
 	border-color: var(--interactive-accent);
 }
-.review-later-row.is-overdue .review-later-check {
-	border-color: var(--color-orange);
-}
 .review-later-check.is-checked {
 	background: var(--text-faint);
 	border-color: var(--text-faint);
@@ -161,6 +158,10 @@
 	color: var(--text-faint);
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.review-later-date {
+	color: var(--text-muted);
 	white-space: nowrap;
 }
 .review-later-due {

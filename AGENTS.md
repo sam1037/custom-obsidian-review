@@ -8,7 +8,7 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - `npm run dev`: rebuild on every change.
 - `npm test`: Vitest tests of the review log module. Add Vitest and this script if they aren't set up yet.
 - `npx eslint src`: lint with `eslint-plugin-obsidianmd`. Its API-version checks follow `minAppVersion` in `manifest.json`.
-- To test by hand, copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/review-later/` and reload Obsidian.
+- `npm run install-vault [-- <vault path>]`: build, copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/review-later/`, and reload the plugin through the Obsidian CLI. The vault defaults to `$OBSIDIAN_VAULT`, then the user's own vault.
 
 ## Design decisions (don't undo these without asking)
 

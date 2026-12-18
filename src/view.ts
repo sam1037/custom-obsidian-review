@@ -51,7 +51,7 @@ export class ReviewDashboardView extends ItemView {
 			const items = groups[status];
 			if (!items.length) continue;
 			this.section(page, title, items.length, (list) => {
-				for (const e of items) renderRow(this.plugin, list, e, status);
+				for (const e of items) renderRow(this.plugin, list, e, status, { showDate: true });
 			});
 		}
 		if (!this.plugin.store.entries.length) {
@@ -60,7 +60,7 @@ export class ReviewDashboardView extends ItemView {
 
 		const { completed } = groups;
 		if (completed.length) this.section(page, "Completed", completed.length, (list) => {
-			for (const e of completed) renderRow(this.plugin, list, e, "completed");
+			for (const e of completed) renderRow(this.plugin, list, e, "completed", { showDate: true });
 		}, true);
 	}
 

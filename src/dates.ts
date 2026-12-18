@@ -12,6 +12,12 @@ function daysBetween(from: string, to: string): number {
 	return moment(to, ISO).diff(moment(from, ISO), "days");
 }
 
+/** Short calendar date: "Dec 20", with the year when it isn't this year ("Jun 1, 2025"). */
+export function shortDate(date: string, from: string = today()): string {
+	const m = moment(date, ISO);
+	return m.format(m.year() === moment(from, ISO).year() ? "MMM D" : "MMM D, YYYY");
+}
+
 /** TickTick-style due label: "Today", "Tomorrow", "3 Days Left", "1 Day Overdue". */
 export function dueLabel(date: string, from: string = today()): string {
 	const diff = daysBetween(from, date);

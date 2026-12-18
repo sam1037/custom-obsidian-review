@@ -40,11 +40,6 @@ export class DatePickerModal extends Modal {
 		contentEl.addClass("review-later-modal");
 
 		const presets = contentEl.createDiv({ cls: "review-later-presets" });
-		for (const p of PRESETS) {
-			const btn = presets.createEl("button", { text: p });
-			btn.onclick = () => this.submit(p);
-		}
-
 		const input = contentEl.createEl("input", {
 			type: "text",
 			placeholder: "e.g. 45d, next friday, mid march, 2027-06-01",
@@ -57,6 +52,15 @@ export class DatePickerModal extends Modal {
 			preview.toggleClass("is-invalid", !r.ok && r.reason !== "empty");
 		};
 		input.addEventListener("input", update);
+		// A quick pick only fills the date field, so the "why" can still be typed before Set.
+		for (const p of PRESETS) {
+			const btn = presets.createEl("button", { text: p });
+			btn.onclick = () => {
+				input.value = p;
+				update();
+				(this.whyInput ?? input).focus();
+			};
+		}
 		input.addEventListener("keydown", (e) => {
 			if (e.key === "Enter") {
 				e.preventDefault();
