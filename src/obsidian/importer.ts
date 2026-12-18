@@ -1,7 +1,7 @@
 import { App, Modal, Notice, Setting, moment } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { ISO } from "./dates";
-import { DailyNote, planImport } from "./reviewlog";
+import { DailyNote, planImport } from "../core/reviewlog";
 
 /** Daily notes (by filename format) that contain old Review plugin lines. Read only; never modified. */
 async function collectDailyNotes(plugin: ReviewLaterPlugin): Promise<DailyNote[]> {

@@ -1,7 +1,7 @@
 import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { today } from "./dates";
-import { DashboardGroups, dashboardGroups } from "./reviewlog";
+import { DashboardGroups, dashboardGroups } from "../core/reviewlog";
 import { renderRow } from "./ui";
 
 export const VIEW_TYPE = "review-later-dashboard";

@@ -1,7 +1,7 @@
 import { App, SuggestModal, TFile } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { dueLabel } from "./dates";
-import { ReviewItem, targetLabel } from "./reviewlog";
+import { ReviewItem, targetLabel } from "../core/reviewlog";
 import { completeItem } from "./ui";
 
 /** "Mark reviewed" for `file`: completes its only open review, or asks which one when there are several. */

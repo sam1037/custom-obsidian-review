@@ -10,6 +10,14 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - `npx eslint src`: lint with `eslint-plugin-obsidianmd`. Its API-version checks follow `minAppVersion` in `manifest.json`.
 - `npm run install-vault [-- <vault path>]`: build, copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/review-later/`, and reload the plugin through the Obsidian CLI. The vault defaults to `$OBSIDIAN_VAULT`, then the user's own vault.
 
+## Layout
+
+`src/` has one folder per module:
+
+- `src/core/`: the pure review log module (`reviewlog.ts`, `dateInput.ts`) and its Vitest tests. ESLint forbids Obsidian imports here.
+- `src/data/`: `store.ts`, which reads and writes the review log file through the vault.
+- `src/obsidian/`: the plugin entry (`main.ts`), views, windows, commands and settings.
+
 ## Design decisions (don't undo these without asking)
 
 - **Storage is one markdown file in the vault**, `_review_later.md` by default (the path is a setting). There's one review per line:

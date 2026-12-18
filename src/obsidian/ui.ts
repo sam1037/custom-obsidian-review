@@ -2,7 +2,7 @@ import { Notice, TFile, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { dueLabel, longDate, sinceLabel, today } from "./dates";
 import { DatePickerModal, MemoModal } from "./modal";
-import { ReviewItem, ReviewItemChanges, ReviewStatus, statusOf, targetLabel, timesReviewed } from "./reviewlog";
+import { ReviewItem, ReviewItemChanges, ReviewStatus, statusOf, targetLabel, timesReviewed } from "../core/reviewlog";
 
 const CHANGE_ERRORS = {
 	changed: "The review file changed; try again.",

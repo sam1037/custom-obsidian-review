@@ -1,7 +1,7 @@
 import { MarkdownPostProcessorContext, MarkdownRenderChild, moment } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { ISO, today } from "./dates";
-import { itemsForDate } from "./reviewlog";
+import { itemsForDate } from "../core/reviewlog";
 import { renderRow } from "./ui";
 
 /**

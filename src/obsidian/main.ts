@@ -1,8 +1,8 @@
 import { App, Events, EventRef, Notice, Plugin, PluginSettingTab, Setting, TAbstractFile, TFile, debounce } from "obsidian";
 import { today } from "./dates";
 import { DatePickerModal } from "./modal";
-import { reviewCounts } from "./reviewlog";
-import { ReviewStore } from "./store";
+import { reviewCounts } from "../core/reviewlog";
+import { ReviewStore } from "../data/store";
 import { ReviewDashboardView, VIEW_TYPE } from "./view";
 import { registerReviewBlock } from "./codeblock";
 import { importFromOldPlugin } from "./importer";
