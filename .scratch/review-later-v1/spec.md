@@ -28,7 +28,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
 9. As a note-taker, I want to add an optional memo when scheduling, so that in 3 months I remember what I wanted to check.
 10. As a note-taker, I want the plugin to add a block ID to a block that doesn't have one, so that the block can be linked reliably.
 11. As a note-taker, I want to schedule several reviews of the same note, including several open at once, so that I can revisit something at more than one point in time.
-12. As a note-taker, I want a dashboard listing overdue, due today, upcoming, invalid and completed reviews, so that I see everything in one place.
+12. As a note-taker, I want a dashboard listing overdue, next 7 days, upcoming, invalid and completed reviews, so that I see everything in one place.
 13. As a note-taker, I want the dashboard to open as a normal tab, so that it has enough room. The sidebar is too narrow.
 14. As a note-taker, I want overdue reviews to stay in the dashboard until I deal with them, so that I can't miss a review the way I did with the old plugin.
 15. As a note-taker, I want to tick a review's checkbox in the dashboard to mark it done, so that finishing a review takes one click.
@@ -89,7 +89,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   - parses entries, each with its line identity, target, target kind, memo, due, done, open/done state, and an invalid reason;
   - preserves every non-review line exactly.
 - Queries:
-  - **dashboard groups:** overdue (due < today), due today, upcoming (due > today), invalid, completed. Open items sort by due date ascending, completed by done date descending.
+  - **dashboard groups:** overdue (due < today), next 7 days (today ≤ due ≤ today + 6), upcoming (due ≥ today + 7), invalid, completed. Open items sort by due date ascending, completed by done date descending.
   - **items for a date:** the open and done items whose due date equals that date. Overdue items are **not** carried forward; the dashboard handles overdue.
   - **open reviews for a note:** includes the note's block and heading targets, with the oldest due first.
   - due and overdue counts.
@@ -128,8 +128,10 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
 - The date-picker window offers quick picks (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`), a text field with a live preview of the resolved date, and an optional memo field. A quick pick fills the text field and doesn't save; **Set** (or Enter) saves.
 - Dashboard: a custom view opened as a main-area tab, styled after TickTick's list.
   - Sections have a chevron, a title and a count; they collapse, and empty ones are hidden.
-  - Rows: a rounded checkbox (tick = complete, the same grey for every section), the title link, the folder name in grey, the calendar date ("Dec 20", with the year if it isn't this year) and a due label. The label is blue normally, red when overdue and orange when invalid; clicking it reschedules.
-  - Completed rows show a ticked box, a greyed title, the done date and "N Days Ago · k×".
+  - Rows: a rounded checkbox (tick = complete, the same grey for every section), the title link, the folder name in grey and a relative due label. The label is blue normally, red when overdue and orange when invalid; clicking it reschedules.
+  - Completed rows show a ticked box, a greyed title and "N Days Ago · k×".
+  - Right-clicking a row (long-press on Android) opens a menu headed by the exact date, "Due Fri, Dec 20, 2026" or "Reviewed Mon, Dec 15, 2026". Open rows offer **Reschedule…**, **Edit memo…** and **Mark reviewed**; completed rows offer **Edit memo…**; invalid rows have no menu. iOS has no long-press menu, so there the due label is the way to reschedule.
+  - **Edit memo…** opens a text field with the current memo. Saving rewrites only the memo on that line; empty text removes it.
 - The ```` ```review``` ```` code block for the daily-note template:
   - takes the note's date from its filename, using the core Daily Notes format, with an override setting;
   - lists that date's items using the same rows;
@@ -157,6 +159,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   9. Add appends at the end, creates the header in an empty file, and allows duplicates.
   10. Complete sets `[x]` and `done::` to today, changing only that line.
   11. Rescheduling changes only `due::`, keeping the memo and the link; rescheduling an invalid line repairs it.
+  11b. Editing the memo changes only the text between the link and the fields; empty text removes it, and line breaks collapse to spaces.
   12. Date input: `1d`, `2w`, `3m`, `1y` with month-end clamping; ISO accepted; natural language relative to a fixed today, covering every reference phrase listed under Implementation Decisions (including "Jan 5" resolving to the next future Jan 5, "end of February", "mid March" and "next week"); `0d`, `soon`, impossible dates and past dates rejected.
   13. Import converts open and ticked old lines (including block links) into reviews due on their daily note's date.
   14. Import reports already-imported vs new, and a second run adds nothing.

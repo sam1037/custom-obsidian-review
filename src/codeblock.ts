@@ -1,7 +1,7 @@
 import { MarkdownPostProcessorContext, MarkdownRenderChild, moment } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { ISO, today } from "./dates";
-import { itemsForDate, statusOf } from "./reviewlog";
+import { itemsForDate } from "./reviewlog";
 import { renderRow } from "./ui";
 
 /**
@@ -41,11 +41,10 @@ class ReviewBlock extends MarkdownRenderChild {
 		el.addClass("review-later-block");
 
 		const date = this.noteDate();
-		const now = today();
 		const items = itemsForDate(this.plugin.store.entries, date);
 		el.createDiv({ cls: "review-later-block-title", text: `Reviews (${items.length})` });
 		const list = el.createDiv({ cls: "review-later-list" });
 		if (!items.length) list.createDiv({ cls: "review-later-empty", text: "No reviews due this day" });
-		for (const e of items) renderRow(this.plugin, list, e, statusOf(e, now));
+		for (const e of items) renderRow(this.plugin, list, e);
 	}
 }

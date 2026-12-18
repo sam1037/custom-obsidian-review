@@ -14,7 +14,7 @@ reviewed: [2026-12-17]          # history
 - **Set review date…** opens a window with quick picks (`1d` `1w` `1m` `3m` `6m` `1y`) and a text field for things like `45d`, `2w` or `2027-06-01`.
 - **Reschedule review…** moves the date without recording a review.
 - **Mark note as reviewed** adds today to `reviewed` and clears `review`.
-- **Review dashboard**, opened from the ribbon or a command, lists overdue, due today, invalid date, upcoming and completed reviews, with ✓ (mark reviewed) and ⏰ (reschedule) buttons.
+- **Review dashboard**, opened from the ribbon or a command, lists overdue, next 7 days, upcoming, invalid and completed reviews. Tick a row to mark it reviewed, click its due label to reschedule, or right-click it for the exact date, **Reschedule…**, **Edit memo…** and **Mark reviewed**.
 - **Daily note block:** add this to your daily note template:
   ````
   ```review

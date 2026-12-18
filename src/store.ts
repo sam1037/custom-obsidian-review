@@ -1,5 +1,5 @@
 import { App, TFile, getLinkpath, normalizePath, parseLinktext, resolveSubpath } from "obsidian";
-import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, openReviewsForNote, parseReviewLog, rescheduleReview } from "./reviewlog";
+import { ChangeResult, DailyNote, ImportPlan, NewReview, ReviewItem, ReviewRef, planImport, addReview, completeReview, editMemo, openReviewsForNote, parseReviewLog, rescheduleReview } from "./reviewlog";
 
 /**
  * Thin Obsidian wrapper around the review log file: reads and caches its parsed entries,
@@ -68,6 +68,11 @@ export class ReviewStore {
 	/** Move a review to a new due date (also repairs an invalid line). Returns why it didn't, or null when it did. */
 	async reschedule(entry: ReviewRef, due: string): Promise<ChangeResult["error"]> {
 		return this.change((text) => rescheduleReview(text, entry, due));
+	}
+
+	/** Replace a review item's memo; empty text removes it. Returns why it didn't, or null when it did. */
+	async editMemo(entry: ReviewRef, memo: string): Promise<ChangeResult["error"]> {
+		return this.change((text) => editMemo(text, entry, memo));
 	}
 
 	private async change(apply: (text: string) => ChangeResult): Promise<ChangeResult["error"]> {

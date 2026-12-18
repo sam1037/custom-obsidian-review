@@ -88,7 +88,7 @@ export function parseReviewLog(text: string, resolve: LinkResolver): ReviewItem[
 	return entries;
 }
 
-/** Where a review stands relative to today; also the dashboard group it belongs to. */
+/** Where a review item stands relative to today. Drives row colours, notices and the status bar; the dashboard sections come from dashboardGroups. */
 export type ReviewStatus = "overdue" | "dueToday" | "upcoming" | "invalid" | "completed";
 
 /** Classify one review relative to today. */
@@ -99,17 +99,35 @@ export function statusOf(entry: ReviewItem, today: string): ReviewStatus {
 	return entry.due === today ? "dueToday" : "upcoming";
 }
 
-export type DashboardGroups = Record<ReviewStatus, ReviewItem[]>;
+/** Dashboard sections: overdue, due today through six days from now, due later, invalid, and done. */
+export interface DashboardGroups {
+	overdue: ReviewItem[];
+	next7Days: ReviewItem[];
+	upcoming: ReviewItem[];
+	invalid: ReviewItem[];
+	completed: ReviewItem[];
+}
+
+/** The ISO date `n` days after `date`. */
+function addDaysIso(date: string, n: number): string {
+	const [y, m, d] = date.split("-").map(Number);
+	return new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, (d ?? 1) + n)).toISOString().slice(0, 10);
+}
 
 const byDueAsc = (a: ReviewItem, b: ReviewItem) => (a.due ?? "").localeCompare(b.due ?? "") || a.line - b.line;
 const byDoneDesc = (a: ReviewItem, b: ReviewItem) => (b.done ?? "").localeCompare(a.done ?? "") || a.line - b.line;
 
-/** Group entries for the dashboard relative to today. Open items sort by due ascending, completed by done descending. */
+/** Group review items for the dashboard relative to today. Open items sort by due ascending, completed by done descending. */
 export function dashboardGroups(entries: ReviewItem[], today: string): DashboardGroups {
-	const g: DashboardGroups = { overdue: [], dueToday: [], upcoming: [], invalid: [], completed: [] };
-	for (const e of entries) g[statusOf(e, today)].push(e);
+	const g: DashboardGroups = { overdue: [], next7Days: [], upcoming: [], invalid: [], completed: [] };
+	const weekEnd = addDaysIso(today, 6);
+	for (const e of entries) {
+		const status = statusOf(e, today);
+		if (status === "dueToday" || status === "upcoming") (e.due! <= weekEnd ? g.next7Days : g.upcoming).push(e);
+		else g[status].push(e);
+	}
 	g.overdue.sort(byDueAsc);
-	g.dueToday.sort(byDueAsc);
+	g.next7Days.sort(byDueAsc);
 	g.upcoming.sort(byDueAsc);
 	g.completed.sort(byDoneDesc);
 	return g;
@@ -139,13 +157,10 @@ export interface ReviewCounts {
 
 /** Counts for the startup/day-rollover notice and the status bar. */
 export function reviewCounts(entries: ReviewItem[], today: string): ReviewCounts {
-	const g = dashboardGroups(entries, today);
-	return {
-		dueToday: g.dueToday.length,
-		overdue: g.overdue.length,
-		due: g.dueToday.length + g.overdue.length,
-		invalid: g.invalid.length,
-	};
+	const n = (status: ReviewStatus) => entries.filter((e) => statusOf(e, today) === status).length;
+	const dueToday = n("dueToday");
+	const overdue = n("overdue");
+	return { dueToday, overdue, due: dueToday + overdue, invalid: n("invalid") };
 }
 
 /** Open and done items due on the given date. Overdue items are not carried forward. */
@@ -234,6 +249,23 @@ export function completeReview(text: string, ref: ReviewRef, today: string): Cha
 export function rescheduleReview(text: string, ref: ReviewRef, due: string): ChangeResult {
 	if (!stillThere(text, ref)) return { text, error: "changed" };
 	return { text: rewriteLine(text, ref.line, (c) => setField(c, "due", due)), error: null };
+}
+
+/** Replace a review item's memo (the text between the link and its fields). Empty text removes it. */
+export function editMemo(text: string, ref: ReviewRef, memo: string): ChangeResult {
+	if (!stillThere(text, ref)) return { text, error: "changed" };
+	const clean = memo.replace(/\s+/g, " ").trim();
+	return {
+		text: rewriteLine(text, ref.line, (c) => {
+			const link = LINK.exec(c);
+			if (!link) return c;
+			const head = c.slice(0, link.index + link[0].length);
+			const firstField = c.search(/(?:^|\s)(?:due|done)::/);
+			const fields = firstField < 0 ? "" : c.slice(firstField).trim();
+			return [head, clean, fields].filter(Boolean).join(" ");
+		}),
+		error: null,
+	};
 }
 
 // ---------- import from the old Review plugin ----------

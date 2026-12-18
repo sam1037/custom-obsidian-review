@@ -3,6 +3,7 @@ import {
 	HEADER,
 	addReview,
 	completeReview,
+	editMemo,
 	dashboardGroups,
 	itemsForDate,
 	openReviewsForNote,
@@ -130,6 +131,8 @@ describe("dashboard groups", () => {
 					"- [x] [[old]] due:: 2026-01-01 done:: 2026-01-05",
 					"- [ ] [[today]] due:: 2026-12-18",
 					"- [ ] [[soon]] due:: 2026-12-19",
+					"- [ ] [[nextweek]] due:: 2026-12-25",
+					"- [ ] [[week]] due:: 2026-12-24",
 					"- [ ] [[broken]] due:: never",
 					"- [x] [[recent]] due:: 2026-12-01 done:: 2026-12-17",
 				].join("\n"),
@@ -142,11 +145,16 @@ describe("dashboard groups", () => {
 	it("puts open reviews due before today in overdue, oldest first", () => {
 		expect(targets(groups().overdue)).toEqual(["late1", "late2"]);
 	});
-	it("puts open reviews due today in due today", () => {
-		expect(targets(groups().dueToday)).toEqual(["today"]);
+	it("puts open reviews due today through six days from now in next 7 days, soonest first", () => {
+		expect(targets(groups().next7Days)).toEqual(["today", "soon", "week"]);
 	});
-	it("puts open reviews due after today in upcoming, soonest first", () => {
-		expect(targets(groups().upcoming)).toEqual(["soon", "later"]);
+	it("puts open reviews due seven or more days from now in upcoming, soonest first", () => {
+		expect(targets(groups().upcoming)).toEqual(["nextweek", "later"]);
+	});
+	it("keeps the next 7 days right across a year end", () => {
+		const log = parseReviewLog("- [ ] [[in]] due:: 2027-01-02\n- [ ] [[out]] due:: 2027-01-03", allResolve);
+		const g = dashboardGroups(log, "2026-12-27");
+		expect([targets(g.next7Days), targets(g.upcoming)]).toEqual([["in"], ["out"]]);
 	});
 	it("puts invalid lines in invalid", () => {
 		expect(targets(groups().invalid)).toEqual(["broken"]);
@@ -174,11 +182,6 @@ describe("status of one review", () => {
 	it("an unreadable date or unresolved link is invalid, even when ticked", () => {
 		expect(status("- [ ] [[a]] due:: someday")).toBe("invalid");
 		expect(status("- [x] [[a]] due:: 2026-12-01", () => false)).toBe("invalid");
-	});
-	it("matches the dashboard group each review lands in", () => {
-		const entries = parseReviewLog(FILE, allResolve);
-		const groups = dashboardGroups(entries, TODAY);
-		for (const e of entries) expect(groups[statusOf(e, TODAY)]).toContain(e);
 	});
 });
 
@@ -367,6 +370,37 @@ describe("reschedule", () => {
 
 	it("leaves the file unchanged for a line that isn't a review", () => {
 		expect(reschedule(FILE, 0, "2027-01-05")).toBe(FILE);
+	});
+});
+
+describe("edit memo", () => {
+	const edit = (text: string, line: number, memo: string) => editMemo(text, at(text, line), memo).text;
+
+	it("replaces the memo, keeping the link, dates and other lines", () => {
+		const out = edit(FILE, 4, "did I use it?");
+		expect(out).toBe(FILE.replace("was it worth it?", "did I use it?"));
+	});
+	it("adds a memo to a review item without one", () => {
+		expect(edit("- [ ] [[a]] due:: 2027-01-01\n", 0, "look again")).toBe("- [ ] [[a]] look again due:: 2027-01-01\n");
+	});
+	it("removes the memo when given empty text", () => {
+		expect(edit("- [ ] [[a]] old memo due:: 2027-01-01", 0, "  ")).toBe("- [ ] [[a]] due:: 2027-01-01");
+	});
+	it("collapses line breaks and extra spaces", () => {
+		expect(edit("- [ ] [[a]] due:: 2027-01-01", 0, "  two\nlines  ")).toBe("- [ ] [[a]] two lines due:: 2027-01-01");
+	});
+	it("works on a done review item, keeping done::", () => {
+		expect(edit("- [x] [[a]] due:: 2026-01-01 done:: 2026-01-05", 0, "worth it")).toBe(
+			"- [x] [[a]] worth it due:: 2026-01-01 done:: 2026-01-05",
+		);
+	});
+	it("keeps an aliased link and a CRLF line ending", () => {
+		expect(edit("- [ ] [[a|Alias]] old due:: 2027-01-01\r\n", 0, "new")).toBe("- [ ] [[a|Alias]] new due:: 2027-01-01\r\n");
+	});
+	it("refuses when the line no longer holds that review item", () => {
+		const ref = at(FILE, 4);
+		const edited = FILE.replace("2027-03-15", "2027-04-01");
+		expect(editMemo(edited, ref, "x")).toEqual({ text: edited, error: "changed" });
 	});
 });
 

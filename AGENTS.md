@@ -28,7 +28,7 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - **Dashboard:** a custom view opened as a main-area **tab**, not in the sidebar, styled like TickTick's list.
 - **Import from the old Review plugin:** a button in settings (not a command). It shows "N already imported · M new" and never edits the old daily notes.
 - The plugin must work on mobile (`isDesktopOnly: false`), so don't use Node or Electron APIs.
-- Don't add file-menu (right-click) entries, because the user browses with Notebook Navigator.
+- Don't add file-menu (right-click) entries, because the user browses with Notebook Navigator. Review rows have their own right-click menu; that's fine.
 
 ## Agent skills
 

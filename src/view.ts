@@ -1,16 +1,16 @@
 import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { today } from "./dates";
-import { ReviewStatus, dashboardGroups } from "./reviewlog";
+import { DashboardGroups, dashboardGroups } from "./reviewlog";
 import { renderRow } from "./ui";
 
 export const VIEW_TYPE = "review-later-dashboard";
 
-const SECTIONS: { status: Exclude<ReviewStatus, "completed">; title: string }[] = [
-	{ status: "overdue", title: "Overdue" },
-	{ status: "dueToday", title: "Due today" },
-	{ status: "upcoming", title: "Upcoming" },
-	{ status: "invalid", title: "Invalid" },
+const SECTIONS: { group: Exclude<keyof DashboardGroups, "completed">; title: string }[] = [
+	{ group: "overdue", title: "Overdue" },
+	{ group: "next7Days", title: "Next 7 days" },
+	{ group: "upcoming", title: "Upcoming" },
+	{ group: "invalid", title: "Invalid" },
 ];
 
 export class ReviewDashboardView extends ItemView {
@@ -47,11 +47,11 @@ export class ReviewDashboardView extends ItemView {
 		const groups = dashboardGroups(this.plugin.store.entries, today());
 
 		// Like TickTick: empty sections are hidden entirely.
-		for (const { status, title } of SECTIONS) {
-			const items = groups[status];
+		for (const { group, title } of SECTIONS) {
+			const items = groups[group];
 			if (!items.length) continue;
 			this.section(page, title, items.length, (list) => {
-				for (const e of items) renderRow(this.plugin, list, e, status, { showDate: true });
+				for (const e of items) renderRow(this.plugin, list, e);
 			});
 		}
 		if (!this.plugin.store.entries.length) {
@@ -60,7 +60,7 @@ export class ReviewDashboardView extends ItemView {
 
 		const { completed } = groups;
 		if (completed.length) this.section(page, "Completed", completed.length, (list) => {
-			for (const e of completed) renderRow(this.plugin, list, e, "completed", { showDate: true });
+			for (const e of completed) renderRow(this.plugin, list, e);
 		}, true);
 	}
 

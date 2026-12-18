@@ -101,3 +101,43 @@ export class DatePickerModal extends Modal {
 		this.contentEl.empty();
 	}
 }
+
+/** Edit a review item's memo: prefilled text field; Enter or Save saves, and empty text removes the memo. */
+export class MemoModal extends Modal {
+	constructor(
+		app: App,
+		private heading: string,
+		private memo: string,
+		private onSave: (memo: string) => void,
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		const { contentEl } = this;
+		this.titleEl.setText(this.heading);
+		contentEl.addClass("review-later-modal");
+
+		const input = contentEl.createEl("input", { type: "text", placeholder: "Memo (optional)", cls: "review-later-input" });
+		input.value = this.memo;
+		const save = () => {
+			this.close();
+			this.onSave(input.value);
+		};
+		input.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				save();
+			}
+		});
+
+		const footer = contentEl.createDiv({ cls: "review-later-footer" });
+		footer.createEl("button", { text: "Save", cls: "mod-cta" }).onclick = save;
+
+		window.setTimeout(() => input.select(), 0);
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+	}
+}
