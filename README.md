@@ -1,37 +1,53 @@
 # Review Later
 
-An Obsidian plugin for reviewing a note again after a set amount of time. You might set one for a big purchase in 3 months ("was it a good decision?") or for a finished project in a month ("revise what I learnt").
+An Obsidian plugin for taking a second look at a note, block or heading on a later date. You might schedule one for a big purchase in 3 months ("was it a good decision?") or for a finished project in a month ("revise what I learnt").
 
-The review date is stored in the note itself, so it moves with the note when you rename it, syncs safely, and can't get lost in an old daily note.
+All your review items live in one Markdown file in your vault, `_review_later.md` by default. You can read it and edit it by hand, one review item per line:
 
-```yaml
-review: 2027-03-16              # next review
-reviewed: [2026-12-17]          # history
+```markdown
+- [ ] [[MBA purchase]] was it worth it? due:: 2027-03-15
+- [ ] [[url shortener#Lessons learnt]] due:: 2027-01-17
+- [x] [[Investing#^u26z1gy]] due:: 2026-06-02 done:: 2026-06-03
 ```
+
+Targets are ordinary links, so Obsidian can keep them correct when you rename or move a note. Renaming a heading can still break the link to it. If a link no longer resolves or a date can't be read, the item is listed as invalid rather than dropped.
+
+## Commands
+
+- **Review this note…**, **Review this block…** and **Review this heading…** schedule a review item. Choose a quick pick (`1d` `1w` `1m` `3m` `6m` `1y`) or type a date such as `45d`, `next friday`, `mid march` or `2027-06-01`, and add a memo if you like. If a block has no ID, the plugin adds one to the note.
+- **Mark reviewed** completes the current note's open review item, or asks which one if there are several.
+- **Open review dashboard** opens the dashboard. The ribbon icon and the status bar count do too.
 
 ## Features
 
-- **Set review date…** opens a window with quick picks (`1d` `1w` `1m` `3m` `6m` `1y`) and a text field for things like `45d`, `2w` or `2027-06-01`.
-- **Reschedule review…** moves the date without recording a review.
-- **Mark note as reviewed** adds today to `reviewed` and clears `review`.
-- **Review dashboard**, opened from the ribbon or a command, lists overdue, next 7 days, upcoming, invalid and completed reviews. Tick a row to mark it reviewed, click its due label to reschedule, or right-click it to change its date and memo in the same window as **Review this note…**.
-- **Page preview:** hold Cmd/Ctrl and hover a review item's title, in the dashboard or the daily note block, to preview its note, block or heading. This needs the core Page preview plugin, whose settings also let you drop the Cmd/Ctrl key.
+- **Review dashboard:** a tab listing overdue, next 7 days, upcoming, invalid and completed review items.
+  - Tick a row to mark it reviewed.
+  - Click its title to open the note, block or heading (Cmd/Ctrl-click for a new tab).
+  - Click its due label to reschedule it.
+  - Right-click it to change its date and memo, or to delete it. Deleting can be undone for 8 seconds. On a completed row, you can change only the memo or delete it.
 - **Daily note block:** add this to your daily note template:
   ````
   ```review
   ```
   ````
-  In today's note it lists what's due. In past notes it shows what you reviewed that day, and in future notes it shows what's scheduled.
-- **Notifications:** a notice when Obsidian starts and when the day changes, plus a count of due reviews in the status bar.
+  It lists the review items due on that note's date, open and done, with the same rows as the dashboard. Overdue items from earlier days stay in the dashboard. The list is live, and nothing is written into the note.
+- **Page preview:** hold Cmd/Ctrl and hover a review item's title, in the dashboard or the daily note block, to preview its note, block or heading. This needs the core Page preview plugin, whose settings also let you drop the Cmd/Ctrl key.
+- **Notifications:** a notice when Obsidian starts and when the day changes, if any review items are due, overdue or invalid. The status bar always shows how many are due.
 - **Mobile:** works on mobile.
+
+Review items are one-shot: there are no recurring ones, but a target can have as many review items as you like.
 
 ## Install
 
-**With BRAT:** add this repository in BRAT. Releases are built by GitHub Actions when a version tag is pushed.
+**With BRAT:** add this repository in BRAT. GitHub Actions builds a release when a version tag is pushed.
 
 **By hand:** run `npm install && npm run build`, then copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/review-later/`.
 
+Needs Obsidian 1.7.2 or later.
+
 ## Settings
 
-- **Notify when reviews are due:** turns the notice on or off.
-- **Daily note format:** the filename format of your daily notes. Leave it empty to use the core Daily Notes setting.
+- **Review file:** where your review items are stored. The file is created on first use.
+- **Notify when review items are due:** turns the notice on or off.
+- **Daily note format:** the filename format of your daily notes, used by the daily note block and the import. Leave it empty to use the core Daily Notes setting.
+- **Import from Review plugin:** adds the `Review: [[…]]` lines that the old `review-obsidian` plugin wrote into your daily notes. It shows how many are new and asks before writing, and it never changes your daily notes.
