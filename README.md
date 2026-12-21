@@ -15,6 +15,7 @@ reviewed: [2026-12-17]          # history
 - **Reschedule review…** moves the date without recording a review.
 - **Mark note as reviewed** adds today to `reviewed` and clears `review`.
 - **Review dashboard**, opened from the ribbon or a command, lists overdue, next 7 days, upcoming, invalid and completed reviews. Tick a row to mark it reviewed, click its due label to reschedule, or right-click it to change its date and memo in the same window as **Review this note…**.
+- **Page preview:** hold Cmd/Ctrl and hover a review item's title, in the dashboard or the daily note block, to preview its note, block or heading. This needs the core Page preview plugin, whose settings also let you drop the Cmd/Ctrl key.
 - **Daily note block:** add this to your daily note template:
   ````
   ```review

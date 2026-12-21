@@ -1,4 +1,4 @@
-import { Notice, TFile, setIcon } from "obsidian";
+import { HoverParent, Notice, TFile, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { dueLabel, longDate, sinceLabel, today } from "./dates";
 import { DatePickerModal, MemoModal } from "./modal";
@@ -9,12 +9,27 @@ const CHANGE_ERRORS = {
 	noDue: "Give this review item a date first: click its label to reschedule it.",
 } as const;
 
-/** A clickable link to a review's target (Cmd/Ctrl-click opens in a new tab). */
-function renderLink(plugin: ReviewLaterPlugin, parent: HTMLElement, item: ReviewItem): void {
+/** This plugin's ID as a source of link hovers for the core Page preview plugin. */
+export const HOVER_SOURCE = "review-later";
+
+/** A clickable link to a review's target (Cmd/Ctrl-click opens in a new tab, Cmd/Ctrl-hover shows the page preview). */
+function renderLink(plugin: ReviewLaterPlugin, parent: HTMLElement, item: ReviewItem, hoverParent: HoverParent): void {
 	const a = parent.createEl("a", { text: targetLabel(item.target), cls: "review-later-title", href: item.target });
 	a.addEventListener("click", (e) => {
 		e.preventDefault();
 		void plugin.app.workspace.openLinkText(item.target, plugin.store.path, e.metaKey || e.ctrlKey);
+	});
+	a.addEventListener("mouseover", (event) => {
+		// Page preview would show an empty popover for a link that doesn't resolve.
+		if (!plugin.store.resolves(item.target)) return;
+		plugin.app.workspace.trigger("hover-link", {
+			event,
+			source: HOVER_SOURCE,
+			hoverParent,
+			targetEl: a,
+			linktext: item.target,
+			sourcePath: plugin.store.path,
+		});
 	});
 }
 
@@ -24,14 +39,14 @@ function folderName(file: TFile | null): string {
 }
 
 /** Shared row: [checkbox] title / grey memo line ............ folder  date */
-function row(plugin: ReviewLaterPlugin, list: HTMLElement, cls: string, item: ReviewItem): { el: HTMLElement; check: HTMLElement; meta: HTMLElement } {
+function row(plugin: ReviewLaterPlugin, list: HTMLElement, cls: string, item: ReviewItem, hoverParent: HoverParent): { el: HTMLElement; check: HTMLElement; meta: HTMLElement } {
 	const el = list.createDiv({ cls: `review-later-row ${cls}` });
 	const check = el.createDiv({ cls: "review-later-check", attr: { role: "checkbox", tabindex: "0" } });
 	const body = el.createDiv({ cls: "review-later-body" });
 	const meta = el.createDiv({ cls: "review-later-meta" });
 
 	const file = plugin.store.resolveFile(item.target);
-	renderLink(plugin, body, item);
+	renderLink(plugin, body, item, hoverParent);
 	if (item.memo) body.createDiv({ cls: "review-later-memo", text: item.memo });
 	const folder = folderName(file);
 	if (folder) meta.createSpan({ cls: "review-later-folder", text: folder });
@@ -141,11 +156,11 @@ function onRightClick(el: HTMLElement, edit: () => void): void {
 	});
 }
 
-/** One review row, styled by where the review item stands today. */
-export function renderRow(plugin: ReviewLaterPlugin, list: HTMLElement, item: ReviewItem): void {
+/** One review row, styled by where the review item stands today. `hoverParent` owns the page preview of its link. */
+export function renderRow(plugin: ReviewLaterPlugin, list: HTMLElement, item: ReviewItem, hoverParent: HoverParent): void {
 	const status = statusOf(item, today());
-	if (status === "completed") renderCompletedRow(plugin, list, item);
-	else renderScheduledRow(plugin, list, item, status);
+	if (status === "completed") renderCompletedRow(plugin, list, item, hoverParent);
+	else renderScheduledRow(plugin, list, item, status, hoverParent);
 }
 
 /** An open (or invalid) review. */
@@ -154,8 +169,9 @@ function renderScheduledRow(
 	list: HTMLElement,
 	item: ReviewItem,
 	status: Exclude<ReviewStatus, "completed">,
+	hoverParent: HoverParent,
 ): void {
-	const { el, check, meta } = row(plugin, list, `is-${status}`, item);
+	const { el, check, meta } = row(plugin, list, `is-${status}`, item, hoverParent);
 	check.setAttr("aria-checked", "false");
 	check.setAttr("aria-label", "Mark reviewed");
 	onActivate(check, () => completeItem(plugin, item));
@@ -171,8 +187,8 @@ function renderScheduledRow(
 }
 
 /** A completed review: checked box, greyed title, when it was done. */
-function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, item: ReviewItem): void {
-	const { el, check, meta } = row(plugin, list, "is-completed", item);
+function renderCompletedRow(plugin: ReviewLaterPlugin, list: HTMLElement, item: ReviewItem, hoverParent: HoverParent): void {
+	const { el, check, meta } = row(plugin, list, "is-completed", item, hoverParent);
 	check.addClass("is-checked");
 	check.setAttr("aria-checked", "true");
 	setIcon(check, "check");

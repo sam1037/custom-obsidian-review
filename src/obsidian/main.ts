@@ -8,6 +8,7 @@ import { registerReviewBlock } from "./codeblock";
 import { importFromOldPlugin } from "./importer";
 import { blockAtCursor, headingAtCursor } from "./editorTargets";
 import { markReviewed } from "./markReviewed";
+import { HOVER_SOURCE } from "./ui";
 
 interface Settings {
 	/** Vault path of the review log file. */
@@ -37,6 +38,7 @@ export default class ReviewLaterPlugin extends Plugin {
 
 		this.registerView(VIEW_TYPE, (leaf) => new ReviewDashboardView(leaf, this));
 		registerReviewBlock(this);
+		this.registerHoverLinkSource(HOVER_SOURCE, { display: this.manifest.name, defaultMod: true });
 		this.addRibbonIcon("calendar-check", "Open review dashboard", () => void this.openDashboard());
 		this.statusEl = this.addStatusBarItem();
 		this.statusEl.addClass("review-later-status");

@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
+import { HoverParent, HoverPopover, ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { today } from "./dates";
 import { DashboardGroups, dashboardGroups } from "../core/reviewlog";
@@ -13,9 +13,10 @@ const SECTIONS: { group: Exclude<keyof DashboardGroups, "completed">; title: str
 	{ group: "invalid", title: "Invalid" },
 ];
 
-export class ReviewDashboardView extends ItemView {
+export class ReviewDashboardView extends ItemView implements HoverParent {
 	// Navigable, so a plain click on a row opens its target in this tab and Back returns here.
 	navigation = true;
+	hoverPopover: HoverPopover | null = null;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -54,7 +55,7 @@ export class ReviewDashboardView extends ItemView {
 			const items = groups[group];
 			if (!items.length) continue;
 			this.section(page, title, items.length, (list) => {
-				for (const e of items) renderRow(this.plugin, list, e);
+				for (const e of items) renderRow(this.plugin, list, e, this);
 			});
 		}
 		if (!this.plugin.store.items.length) {
@@ -63,7 +64,7 @@ export class ReviewDashboardView extends ItemView {
 
 		const { completed } = groups;
 		if (completed.length) this.section(page, "Completed", completed.length, (list) => {
-			for (const e of completed) renderRow(this.plugin, list, e);
+			for (const e of completed) renderRow(this.plugin, list, e, this);
 		}, true);
 	}
 

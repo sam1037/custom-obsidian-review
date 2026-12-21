@@ -1,4 +1,4 @@
-import { MarkdownPostProcessorContext, MarkdownRenderChild, moment } from "obsidian";
+import { HoverParent, HoverPopover, MarkdownPostProcessorContext, MarkdownRenderChild, moment } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { ISO, today } from "./dates";
 import { itemsForDate } from "../core/reviewlog";
@@ -15,7 +15,9 @@ export function registerReviewBlock(plugin: ReviewLaterPlugin): void {
 	});
 }
 
-class ReviewBlock extends MarkdownRenderChild {
+class ReviewBlock extends MarkdownRenderChild implements HoverParent {
+	hoverPopover: HoverPopover | null = null;
+
 	constructor(
 		private plugin: ReviewLaterPlugin,
 		el: HTMLElement,
@@ -45,6 +47,6 @@ class ReviewBlock extends MarkdownRenderChild {
 		el.createDiv({ cls: "review-later-block-title", text: `Reviews (${items.length})` });
 		const list = el.createDiv({ cls: "review-later-list" });
 		if (!items.length) list.createDiv({ cls: "review-later-empty", text: "No reviews due this day" });
-		for (const e of items) renderRow(this.plugin, list, e);
+		for (const e of items) renderRow(this.plugin, list, e, this);
 	}
 }
