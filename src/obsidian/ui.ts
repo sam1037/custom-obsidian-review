@@ -12,6 +12,9 @@ const CHANGE_ERRORS = {
 /** This plugin's ID as a source of link hovers for the core Page preview plugin. */
 export const HOVER_SOURCE = "review-later";
 
+/** The parts of a row that the dashboard's find bar searches, in reading order. Each must hold plain text only: find rebuilds them to highlight matches. */
+export const ROW_TEXT = ".review-later-title, .review-later-memo, .review-later-folder";
+
 /** A clickable link to a review's target (Cmd/Ctrl-click opens in a new tab, Cmd/Ctrl-hover shows the page preview). */
 function renderLink(plugin: ReviewLaterPlugin, parent: HTMLElement, item: ReviewItem, hoverParent: HoverParent): void {
 	const a = parent.createEl("a", { text: targetLabel(item.target), cls: "review-later-title", href: item.target });

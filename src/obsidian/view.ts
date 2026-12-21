@@ -1,7 +1,7 @@
 import { HoverParent, HoverPopover, ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import type ReviewLaterPlugin from "./main";
 import { today } from "./dates";
-import { DashboardGroups, dashboardGroups } from "../core/reviewlog";
+import { DashboardGroups, ReviewItem, dashboardGroups } from "../core/reviewlog";
 import { FindBar } from "./find";
 import { renderRow } from "./ui";
 
@@ -68,32 +68,27 @@ export class ReviewDashboardView extends ItemView implements HoverParent {
 		const groups = dashboardGroups(this.plugin.store.items, today());
 
 		// Like TickTick: empty sections are hidden entirely.
-		for (const { group, title } of SECTIONS) {
-			const items = groups[group];
-			if (!items.length) continue;
-			this.section(page, title, items.length, wasOpen.get(title) ?? true, (list) => {
-				for (const e of items) renderRow(this.plugin, list, e, this);
-			});
-		}
+		const section = (title: string, items: ReviewItem[], openAtFirst: boolean) => {
+			if (items.length) this.section(page, title, items, wasOpen.get(title) ?? openAtFirst);
+		};
+		for (const { group, title } of SECTIONS) section(title, groups[group], true);
 		if (!this.plugin.store.items.length) {
 			page.createDiv({ cls: "review-later-empty", text: "No reviews yet. Run “Review this note…” on a note." });
 		}
 
-		const { completed } = groups;
-		if (completed.length) this.section(page, "Completed", completed.length, wasOpen.get("Completed") ?? false, (list) => {
-			for (const e of completed) renderRow(this.plugin, list, e, this);
-		});
+		section("Completed", groups.completed, false);
 
 		this.findBar?.refresh();
 	}
 
-	private section(root: HTMLElement, title: string, count: number, open: boolean, fill: (list: HTMLElement) => void): void {
+	private section(root: HTMLElement, title: string, items: ReviewItem[], open: boolean): void {
 		const details = root.createEl("details", { cls: "review-later-section", attr: { "data-section": title } });
 		details.open = open;
 		const summary = details.createEl("summary", { cls: "review-later-section-header" });
 		setIcon(summary.createSpan({ cls: "review-later-chevron" }), "chevron-right");
 		summary.createSpan({ cls: "review-later-section-title", text: title });
-		summary.createSpan({ cls: "review-later-count", text: String(count) });
-		fill(details.createDiv({ cls: "review-later-list" }));
+		summary.createSpan({ cls: "review-later-count", text: String(items.length) });
+		const list = details.createDiv({ cls: "review-later-list" });
+		for (const e of items) renderRow(this.plugin, list, e, this);
 	}
 }

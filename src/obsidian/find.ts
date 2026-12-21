@@ -1,8 +1,6 @@
 import { App, Scope, setIcon, setTooltip } from "obsidian";
 import { findMatches } from "../core/reviewlog";
-
-/** The parts of a row that can be searched, in reading order. Each holds plain text only. */
-const FIELDS = ".review-later-title, .review-later-memo, .review-later-folder";
+import { ROW_TEXT } from "./ui";
 
 /**
  * Find bar for the review dashboard, built like Obsidian's own find-in-note bar.
@@ -57,7 +55,12 @@ export class FindBar {
 		this.scope.register(["Shift"], "F3", always(() => this.previous()));
 		this.scope.register(["Mod"], "G", always(() => this.next()));
 		this.scope.register(["Mod", "Shift"], "G", always(() => this.previous()));
-		this.scope.register([], "Escape", always(() => this.close()));
+		this.scope.register([], "Escape", (e) => {
+			// While composing (say, Chinese input), Esc only cancels the composition.
+			if (e.isComposing) return;
+			this.close();
+			return false;
+		});
 
 		this.showCurrent();
 	}
@@ -144,6 +147,6 @@ export class FindBar {
 	}
 
 	private fields(): HTMLElement[] {
-		return this.listEl.findAll(FIELDS);
+		return this.listEl.findAll(ROW_TEXT);
 	}
 }
