@@ -147,6 +147,20 @@ export function targetLabel(target: string): string {
 	return sub ? `${name} › ${sub}` : name;
 }
 
+/** Where a match sits in the searched text: from `start` up to, not including, `end`. */
+export interface TextMatch {
+	start: number;
+	end: number;
+}
+
+/** Every place `query` occurs in `text`, ignoring case, in order and without overlaps. Used by the dashboard's find bar. */
+export function findMatches(text: string, query: string): TextMatch[] {
+	if (!query) return [];
+	// A regex rather than lower-casing both: "İ" gets longer in lower case, which would shift every later position.
+	const phrase = new RegExp(query.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu");
+	return [...text.matchAll(phrase)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+}
+
 export interface ReviewCounts {
 	dueToday: number;
 	overdue: number;

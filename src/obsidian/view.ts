@@ -2,6 +2,7 @@ import { HoverParent, HoverPopover, ItemView, WorkspaceLeaf, setIcon } from "obs
 import type ReviewLaterPlugin from "./main";
 import { today } from "./dates";
 import { DashboardGroups, dashboardGroups } from "../core/reviewlog";
+import { FindBar } from "./find";
 import { renderRow } from "./ui";
 
 export const VIEW_TYPE = "review-later-dashboard";
@@ -17,6 +18,7 @@ export class ReviewDashboardView extends ItemView implements HoverParent {
 	// Navigable, so a plain click on a row opens its target in this tab and Back returns here.
 	navigation = true;
 	hoverPopover: HoverPopover | null = null;
+	private findBar: FindBar | null = null;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -41,8 +43,23 @@ export class ReviewDashboardView extends ItemView implements HoverParent {
 		this.render();
 	}
 
+	/** Open the find bar, or focus it if it's open. Obsidian's "Search current file" command calls this (undocumented). */
+	showSearch(): void {
+		if (!this.findBar) {
+			this.findBar = new FindBar(this.app, this.contentEl, () => {
+				this.findBar = null;
+				this.scope = null;
+			});
+			this.scope = this.findBar.scope;
+		}
+		this.findBar.focus();
+	}
+
 	render(): void {
 		const root = this.contentEl;
+		// Sections stay as they were, so a redraw doesn't fold away the match being looked at.
+		const wasOpen = new Map<string, boolean>();
+		root.querySelectorAll("details").forEach((el) => wasOpen.set(el.dataset.section ?? "", el.open));
 		root.empty();
 		root.addClass("review-later-dashboard");
 		const page = root.createDiv({ cls: "review-later-page" });
@@ -54,7 +71,7 @@ export class ReviewDashboardView extends ItemView implements HoverParent {
 		for (const { group, title } of SECTIONS) {
 			const items = groups[group];
 			if (!items.length) continue;
-			this.section(page, title, items.length, (list) => {
+			this.section(page, title, items.length, wasOpen.get(title) ?? true, (list) => {
 				for (const e of items) renderRow(this.plugin, list, e, this);
 			});
 		}
@@ -63,14 +80,16 @@ export class ReviewDashboardView extends ItemView implements HoverParent {
 		}
 
 		const { completed } = groups;
-		if (completed.length) this.section(page, "Completed", completed.length, (list) => {
+		if (completed.length) this.section(page, "Completed", completed.length, wasOpen.get("Completed") ?? false, (list) => {
 			for (const e of completed) renderRow(this.plugin, list, e, this);
-		}, true);
+		});
+
+		this.findBar?.refresh();
 	}
 
-	private section(root: HTMLElement, title: string, count: number, fill: (list: HTMLElement) => void, collapsed = false): void {
-		const details = root.createEl("details", { cls: "review-later-section" });
-		details.open = !collapsed;
+	private section(root: HTMLElement, title: string, count: number, open: boolean, fill: (list: HTMLElement) => void): void {
+		const details = root.createEl("details", { cls: "review-later-section", attr: { "data-section": title } });
+		details.open = open;
 		const summary = details.createEl("summary", { cls: "review-later-section-header" });
 		setIcon(summary.createSpan({ cls: "review-later-chevron" }), "chevron-right");
 		summary.createSpan({ cls: "review-later-section-title", text: title });

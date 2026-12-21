@@ -212,6 +212,27 @@ button.review-later-due:hover {
 	color: var(--text-faint);
 }
 
+/* ---- Find bar matches (the bar itself is styled by Obsidian) ---- */
+/* On phones the open bar already clears the floating header, so the list needn't as well. */
+.is-phone .mod-root .document-search-container + .review-later-dashboard {
+	margin-top: 0;
+}
+.review-later-match {
+	background-color: rgba(var(--color-yellow-rgb), 0.35);
+	border-radius: 2px;
+	/* Hovers and clicks go to the link around the match. */
+	pointer-events: none;
+}
+.review-later-match.is-active {
+	box-shadow: 0 0 0 2px var(--text-accent);
+}
+/* Unfold a shortened line, so the current match in it can be seen and its outline isn't clipped. */
+.has-current-match {
+	white-space: normal;
+	overflow: visible;
+	overflow-wrap: anywhere;
+}
+
 .review-later-empty {
 	color: var(--text-faint);
 	padding: var(--size-4-3) var(--size-4-2);

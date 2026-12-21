@@ -4,6 +4,7 @@ import {
 	addReview,
 	completeReview,
 	editReviewItem,
+	findMatches,
 	deleteReviewItem,
 	restoreDeleted,
 	dashboardGroups,
@@ -548,5 +549,27 @@ describe("open reviews for a note", () => {
 		const out = completeReview(LOG, oldest!, TODAY).text;
 		const after = openReviewsForNote(parseReviewLog(out, allResolve), isLighthouse);
 		expect(after.map((e) => e.memo)).toEqual(["note", "again", "heading"]);
+	});
+});
+
+describe("finding text", () => {
+	it("finds every occurrence of the phrase, whatever its case", () => {
+		expect(findMatches("Lighthouse trip: the lighthouse", "lightHOUSE")).toEqual([
+			{ start: 0, end: 10 },
+			{ start: 21, end: 31 },
+		]);
+	});
+
+	it("an empty query matches nothing", () => {
+		expect(findMatches("", "")).toEqual([]);
+	});
+
+	it("matches the exact phrase, spaces and punctuation included", () => {
+		expect(findMatches("was it worth it? (yes)", "it? (")).toEqual([{ start: 13, end: 18 }]);
+		expect(findMatches("worth  it", "worth it")).toEqual([]);
+	});
+
+	it("positions stay right after a letter that gets longer in lower case", () => {
+		expect(findMatches("İstanbul trip", "trip")).toEqual([{ start: 9, end: 13 }]);
 	});
 });

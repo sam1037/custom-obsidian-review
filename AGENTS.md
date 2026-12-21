@@ -34,6 +34,7 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - **Completing and rescheduling:** ticking sets `[x]` and writes `done::` with today's date. Rescheduling rewrites `due::` only. Reviews are one-shot; there's no recurrence. Deleting removes the line, with an Undo notice that puts the same line back; there's no confirmation step.
 - **Daily-note ```` ```review``` ```` block:** lists the reviews **due on that note's date**, open and done. It doesn't carry overdue reviews forward (the dashboard handles those), it renders live, and it never writes into the note.
 - **Dashboard:** a custom view opened as a main-area **tab**, not in the sidebar, styled like TickTick's list.
+  - **Find bar:** `showSearch()` on the view, which Obsidian's "Search current file" command calls, and the `document-search-*` / `search-input-container` classes are **undocumented**. If find breaks after an Obsidian update, compare them with Obsidian's own bar first. Don't register a hotkey for it.
 - **Import from the old Review plugin:** a button in settings (not a command). It shows "N already imported · M new" and never edits the old daily notes.
 - The plugin must work on mobile (`isDesktopOnly: false`), so don't use Node or Electron APIs.
 - Don't add file-menu (right-click) entries, because the user browses with Notebook Navigator. Right-clicking a review row opens its edit window; that's fine.

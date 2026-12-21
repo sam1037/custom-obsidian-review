@@ -27,6 +27,7 @@ Targets are ordinary links, so Obsidian can keep them correct when you rename or
   - Click its title to open the note, block or heading (Cmd/Ctrl-click for a new tab).
   - Click its due label to reschedule it.
   - Right-click it to change its date and memo, or to delete it. Deleting can be undone for 8 seconds. On a completed row, you can change only the memo or delete it.
+  - Press Cmd/Ctrl+F to find text in titles, memos and folder names, as you would in a note. Enter goes to the next match and Shift+Enter to the previous one. On mobile, run Obsidian's **Search current file** command from the command palette.
   - On Android, long-press instead of right-clicking. iOS has no equivalent, so there you can reschedule from the due label, but change a memo or delete an item only by editing the review file.
 - **Daily note block:** add this to your daily note template:
   ````

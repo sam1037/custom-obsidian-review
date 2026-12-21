@@ -60,6 +60,7 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
 41. As a user, I want to install and update the plugin through BRAT, so that I don't copy files around by hand.
 42. As a note-taker, I want to delete a review item I set by mistake or for testing, with a short chance to undo it, so that the dashboard only shows reviews I mean.
 43. As a note-taker, I want Cmd/Ctrl-hovering a review item's title to show Obsidian's page preview of its note, block or heading, so that I can glance at the content without leaving the list.
+44. As a note-taker, I want Cmd/Ctrl+F in the dashboard to find text the way it does in a note, so that I can reach one review item in a long list.
 
 ## Implementation Decisions
 
@@ -94,7 +95,8 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   - **dashboard groups:** overdue (due < today), next 7 days (today ≤ due ≤ today + 6), upcoming (due ≥ today + 7), invalid, completed. Open items sort by due date ascending, completed by done date descending.
   - **items for a date:** the open and done items whose due date equals that date. Overdue items are **not** carried forward; the dashboard handles overdue.
   - **open reviews for a note:** includes the note's block and heading targets, with the oldest due first.
-  - due and overdue counts.
+  - due and overdue counts;
+  - **text matches:** every position of a phrase in a text, ignoring case, for the dashboard's find bar.
 - Changes, each returning the new file text:
   - add (append at end, creating the header if the file is empty);
   - complete (`[x]` plus `done::` today);
@@ -135,6 +137,12 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   - Completed rows show a ticked box, a greyed title and "N Days Ago · k×".
   - Clicking a title opens its target in the dashboard's own tab, like a browser link, so Back returns to the dashboard; Cmd/Ctrl-click opens it in a new tab.
   - Cmd/Ctrl-hovering a title shows Obsidian's native page preview of its note, block or heading, on open and completed rows, here and in the daily-note block. It goes through the core Page preview plugin, not a custom popover: the plugin registers as a hover source (Cmd/Ctrl required by default, which the user can change in Page preview's settings) and triggers `hover-link`. A link that doesn't resolve shows no preview; an item that is invalid only because of its date still does.
+  - **Find** (Cmd/Ctrl+F) opens a bar like Obsidian's own find-in-note bar above the list: input, "1 / 3" count, previous, next, close.
+    - The view has a `showSearch()` method, which Obsidian's "Search current file" command calls. The plugin registers no hotkey, so the user's own hotkey works, and on mobile the command palette does.
+    - It searches each row's target label, memo and folder name for the exact phrase, ignoring case. All rows stay visible; every match is highlighted, and the current one is outlined and scrolled into view. A shortened title, memo or folder unfolds while it holds the current match.
+    - Enter, F3 or Cmd/Ctrl+G goes to the next match, with Shift to the previous one, wrapping around at the ends. Typing goes to the first match. Esc or ✕ closes the bar and clears the highlights.
+    - Matches in a collapsed section, such as Completed, count too; going to one opens the section.
+    - The bar, its text and its focus survive a redraw of the dashboard, which also keeps each section open or collapsed as it was and doesn't scroll.
   - Right-clicking an open or invalid row (long-press on Android) opens the same window as **Review this note…**, starting from the item's due date (empty if it has none) and memo; **Set** saves both in one write. The item's own due date is accepted even when it's past, so an overdue item's memo can change alone. Right-clicking a completed row, including a ticked one that is invalid, opens a memo-only window headed "Reviewed Mon, Dec 15, 2026". iOS has no long-press, so there the due label is the way to reschedule.
   - Both edit windows have a red bin + **Delete** button on the far left of the footer, away from Set/Save; it never shows when creating a review item. One click deletes and closes the window, then a notice "Deleted “X”" offers **Undo** for 8 seconds. There's no confirmation step, because undo covers a slip.
   - In these windows each field selects its whole value the first time it gets focus, so typing replaces it. The date preview reads "Fri, Dec 20, 2026 (2 Days Left)".
@@ -170,7 +178,8 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
   12. Date input: `1d`, `2w`, `3m`, `1y` with month-end clamping; ISO accepted; natural language relative to a fixed today, covering every reference phrase listed under Implementation Decisions (including "Jan 5" resolving to the next future Jan 5, "end of February", "mid March" and "next week"); `0d`, `soon`, impossible dates and past dates rejected.
   13. Import converts open and ticked old lines (including block links) into reviews due on their daily note's date.
   14. Import reports already-imported vs new, and a second run adds nothing.
-- Not covered by automated tests (checked by hand in Obsidian): views, the date-picker window, commands, block-ID insertion, page previews, settings, notices.
+  15. Finding text returns every position of the exact phrase, ignoring case; an empty phrase matches nothing.
+- Not covered by automated tests (checked by hand in Obsidian): views, the date-picker window, commands, block-ID insertion, page previews, the find bar, settings, notices.
 - Tooling: Vitest as a dev dependency, plus an `npm test` script. Date maths in the core must work without Obsidian's built-in `moment`.
 - Prior art: none. The repo has no tests yet; these are the first.
 
