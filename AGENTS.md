@@ -42,7 +42,7 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 
 ### Issue tracker
 
-Issues are local markdown files under `.scratch/<feature>/` (spec in `spec.md`, tickets in `issues/NN-<slug>.md`). See `docs/agents/issue-tracker.md`.
+Issues and specs are GitHub issues in this repo, managed with the `gh` CLI. The repo is public, so keep personal details out of them. The v1 spec and tickets stay in `.scratch/review-later-v1/`. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
