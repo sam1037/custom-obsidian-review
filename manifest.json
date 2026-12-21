@@ -1,7 +1,7 @@
 {
 	"id": "review-later",
 	"name": "Review Later",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"minAppVersion": "1.7.2",
 	"description": "Schedule notes for review after N days, see due reviews in a dashboard, a toast, and your daily note.",
 	"author": "sam1037",
