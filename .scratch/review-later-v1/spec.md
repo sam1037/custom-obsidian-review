@@ -70,10 +70,10 @@ Ticking a review records when you did it. Rescheduling moves it to a new date. T
 - Line format (from the prototype design discussion):
   ```
   %% Managed by Review Later. You can edit by hand: one review per line. %%
-  - [ ] [[waymo]] due:: 2025-05-23
-  - [ ] [[MBA purchase]] was it worth it? due:: 2027-03-15
-  - [x] [[money, finance, and investment MOC#^u26z1gy]] due:: 2025-06-02 done:: 2025-06-02
-  - [ ] [[url shortener#Lessons learnt]] due:: 2027-01-17
+  - [ ] [[lighthouse]] due:: 2025-05-23
+  - [ ] [[New laptop]] was it worth it? due:: 2027-03-15
+  - [x] [[reading MOC#^a1b2c3d]] due:: 2025-06-02 done:: 2025-06-02
+  - [ ] [[website project#Lessons learnt]] due:: 2027-01-17
   ```
   - Target kinds: whole note, block (`#^id`), heading (`#Heading`).
   - Optional free text between the link and `due::` is the memo.

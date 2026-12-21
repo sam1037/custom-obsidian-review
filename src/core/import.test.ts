@@ -6,7 +6,7 @@ const allResolve = () => true;
 const NOTES = [
 	{
 		date: "2025-05-23",
-		text: ["# 23-05-25", "", "## Misc", "- [ ] Review: [[waymo]]", "- [x] Review: [[money MOC#^u26z1gy]]", "- [ ] buy milk", ""].join("\n"),
+		text: ["# 23-05-25", "", "## Misc", "- [ ] Review: [[lighthouse]]", "- [x] Review: [[reading MOC#^a1b2c3d]]", "- [ ] buy milk", ""].join("\n"),
 	},
 	{ date: "2025-06-02", text: "## Misc\n- [X] Review: [[old trip|the trip]]\n" },
 ];
@@ -14,12 +14,12 @@ const NOTES = [
 describe("import planning", () => {
 	it("open old lines become open reviews due on their daily note's date", () => {
 		const plan = planImport("", NOTES);
-		expect(parseReviewLog(plan.text, allResolve)[0]).toMatchObject({ target: "waymo", due: "2025-05-23", isDone: false, invalid: null });
+		expect(parseReviewLog(plan.text, allResolve)[0]).toMatchObject({ target: "lighthouse", due: "2025-05-23", isDone: false, invalid: null });
 	});
 
 	it("ticked old lines, including block links, become done reviews with done = due", () => {
 		const items = parseReviewLog(planImport("", NOTES).text, allResolve);
-		expect(items[1]).toMatchObject({ target: "money MOC#^u26z1gy", kind: "block", due: "2025-05-23", done: "2025-05-23", isDone: true });
+		expect(items[1]).toMatchObject({ target: "reading MOC#^a1b2c3d", kind: "block", due: "2025-05-23", done: "2025-05-23", isDone: true });
 		expect(items[2]).toMatchObject({ target: "old trip", due: "2025-06-02", done: "2025-06-02", isDone: true });
 	});
 
@@ -34,8 +34,8 @@ describe("import planning", () => {
 		expect(planImport("", NOTES).text).toBe(
 			[
 				HEADER,
-				"- [ ] [[waymo]] due:: 2025-05-23",
-				"- [x] [[money MOC#^u26z1gy]] due:: 2025-05-23 done:: 2025-05-23",
+				"- [ ] [[lighthouse]] due:: 2025-05-23",
+				"- [x] [[reading MOC#^a1b2c3d]] due:: 2025-05-23 done:: 2025-05-23",
 				"- [x] [[old trip]] due:: 2025-06-02 done:: 2025-06-02",
 				"",
 			].join("\n"),
@@ -44,21 +44,21 @@ describe("import planning", () => {
 
 	it("appends at the end and leaves existing lines byte-for-byte", () => {
 		const log = `${HEADER}\nmy notes  \n- [ ] [[other]] due:: 2027-01-01`;
-		const plan = planImport(log, [{ date: "2025-05-23", text: "- [ ] Review: [[waymo]]" }]);
-		expect(plan.text).toBe(`${log}\n- [ ] [[waymo]] due:: 2025-05-23\n`);
+		const plan = planImport(log, [{ date: "2025-05-23", text: "- [ ] Review: [[lighthouse]]" }]);
+		expect(plan.text).toBe(`${log}\n- [ ] [[lighthouse]] due:: 2025-05-23\n`);
 	});
 
 	it("counts items with the same target and due date as already imported and skips them", () => {
-		const log = `${HEADER}\n- [x] [[waymo]] due:: 2025-05-23 done:: 2025-07-01\n`;
+		const log = `${HEADER}\n- [x] [[lighthouse]] due:: 2025-05-23 done:: 2025-07-01\n`;
 		const plan = planImport(log, NOTES);
 		expect(plan.alreadyImported).toBe(1);
 		expect(plan.newCount).toBe(2);
-		expect(parseReviewLog(plan.text, allResolve).filter((e) => e.target === "waymo")).toHaveLength(1);
+		expect(parseReviewLog(plan.text, allResolve).filter((e) => e.target === "lighthouse")).toHaveLength(1);
 	});
 
 	it("the same target on a different date is new", () => {
-		const log = `${HEADER}\n- [ ] [[waymo]] due:: 2026-01-01\n`;
-		expect(planImport(log, [{ date: "2025-05-23", text: "- [ ] Review: [[waymo]]" }]).newCount).toBe(1);
+		const log = `${HEADER}\n- [ ] [[lighthouse]] due:: 2026-01-01\n`;
+		expect(planImport(log, [{ date: "2025-05-23", text: "- [ ] Review: [[lighthouse]]" }]).newCount).toBe(1);
 	});
 
 	it("a second run adds nothing", () => {

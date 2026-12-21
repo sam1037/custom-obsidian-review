@@ -29,11 +29,11 @@ const reschedule = (text: string, line: number, due: string) => editReviewItem(t
 const FILE = [
 	HEADER,
 	"",
-	"- [ ] [[waymo]] due:: 2025-05-23",
+	"- [ ] [[lighthouse]] due:: 2025-05-23",
 	"Some free text the user wrote.",
-	"- [ ] [[MBA purchase]] was it worth it? due:: 2027-03-15",
-	"- [x] [[money MOC#^u26z1gy]] due:: 2025-06-02 done:: 2025-06-04",
-	"- [ ] [[url shortener#Lessons learnt]] due:: 2026-12-18",
+	"- [ ] [[New laptop]] was it worth it? due:: 2027-03-15",
+	"- [x] [[reading MOC#^a1b2c3d]] due:: 2025-06-02 done:: 2025-06-04",
+	"- [ ] [[website project#Lessons learnt]] due:: 2026-12-18",
 	"",
 ].join("\n");
 
@@ -41,7 +41,7 @@ describe("parsing", () => {
 	it("an open line yields its target, kind, due date and memo", () => {
 		const [, mba] = parseReviewLog(FILE, allResolve);
 		expect(mba).toMatchObject({
-			target: "MBA purchase",
+			target: "New laptop",
 			kind: "note",
 			memo: "was it worth it?",
 			due: "2027-03-15",
@@ -52,16 +52,16 @@ describe("parsing", () => {
 	});
 
 	it("an open line without a memo has an empty memo", () => {
-		expect(parseReviewLog(FILE, allResolve)[0]).toMatchObject({ target: "waymo", memo: "", due: "2025-05-23" });
+		expect(parseReviewLog(FILE, allResolve)[0]).toMatchObject({ target: "lighthouse", memo: "", due: "2025-05-23" });
 	});
 
 	it("a done line yields both due and done dates", () => {
 		const done = parseReviewLog(FILE, allResolve)[2];
-		expect(done).toMatchObject({ target: "money MOC#^u26z1gy", kind: "block", due: "2025-06-02", done: "2025-06-04", isDone: true });
+		expect(done).toMatchObject({ target: "reading MOC#^a1b2c3d", kind: "block", due: "2025-06-02", done: "2025-06-04", isDone: true });
 	});
 
 	it("recognises heading targets", () => {
-		expect(parseReviewLog(FILE, allResolve)[3]).toMatchObject({ target: "url shortener#Lessons learnt", kind: "heading" });
+		expect(parseReviewLog(FILE, allResolve)[3]).toMatchObject({ target: "website project#Lessons learnt", kind: "heading" });
 	});
 
 	it("ignores non-review lines", () => {
@@ -97,15 +97,15 @@ describe("parsing", () => {
 	});
 
 	it.each([
-		["[[money MOC#^u26z1gy|that idea]]", "money MOC#^u26z1gy", "block"],
-		["[[projects/url shortener#Lessons learnt|lessons]]", "projects/url shortener#Lessons learnt", "heading"],
+		["[[reading MOC#^a1b2c3d|that idea]]", "reading MOC#^a1b2c3d", "block"],
+		["[[projects/website project#Lessons learnt|lessons]]", "projects/website project#Lessons learnt", "heading"],
 		["[[a#Part one#Detail]]", "a#Part one#Detail", "heading"],
 	])("parses %s as a %3$s target", (link, target, kind) => {
 		const [e] = parseReviewLog(`- [ ] ${link} due:: 2027-01-01`, allResolve);
 		expect(e).toMatchObject({ target, kind, invalid: null });
 	});
 
-	it.each(["money MOC#^gone", "url shortener#Renamed heading"])(
+	it.each(["reading MOC#^gone", "website project#Renamed heading"])(
 		"a block or heading target that doesn't resolve (%s) is invalid with a reason",
 		(target) => {
 			const resolvesNoteOnly = (t: string) => !t.includes("#");
@@ -286,7 +286,7 @@ describe("items for a date", () => {
 
 describe("add", () => {
 	it("creates the header in an empty file", () => {
-		expect(addReview("", { target: "waymo", due: "2027-01-01" })).toBe(`${HEADER}\n- [ ] [[waymo]] due:: 2027-01-01\n`);
+		expect(addReview("", { target: "lighthouse", due: "2027-01-01" })).toBe(`${HEADER}\n- [ ] [[lighthouse]] due:: 2027-01-01\n`);
 	});
 
 	it("keeps field-like text in the memo from changing the dates", () => {
@@ -294,7 +294,7 @@ describe("add", () => {
 		expect(parseReviewLog(text, allResolve)[0]).toMatchObject({ due: "2027-01-01", invalid: null });
 	});
 	it("writes the memo between the link and due::", () => {
-		expect(addReview("", { target: "MBA", memo: "worth it?", due: "2027-01-01" })).toContain("- [ ] [[MBA]] worth it? due:: 2027-01-01\n");
+		expect(addReview("", { target: "New laptop", memo: "worth it?", due: "2027-01-01" })).toContain("- [ ] [[New laptop]] worth it? due:: 2027-01-01\n");
 	});
 
 	it("appends at the end and preserves every other line byte-for-byte", () => {
@@ -324,13 +324,13 @@ describe("complete", () => {
 	const lineOf = (text: string, target: string) => parseReviewLog(text, allResolve).find((e) => e.target === target)!.line;
 
 	it("ticks the line and writes done:: today, changing only that line", () => {
-		const out = complete(FILE, lineOf(FILE, "MBA purchase"));
-		expect(out).toBe(FILE.replace("- [ ] [[MBA purchase]] was it worth it? due:: 2027-03-15", "- [x] [[MBA purchase]] was it worth it? due:: 2027-03-15 done:: 2026-12-18"));
+		const out = complete(FILE, lineOf(FILE, "New laptop"));
+		expect(out).toBe(FILE.replace("- [ ] [[New laptop]] was it worth it? due:: 2027-03-15", "- [x] [[New laptop]] was it worth it? due:: 2027-03-15 done:: 2026-12-18"));
 	});
 
 	it("leaves the review done today", () => {
-		const out = complete(FILE, lineOf(FILE, "waymo"));
-		expect(parseReviewLog(out, allResolve).find((e) => e.target === "waymo")).toMatchObject({ isDone: true, done: TODAY, invalid: null });
+		const out = complete(FILE, lineOf(FILE, "lighthouse"));
+		expect(parseReviewLog(out, allResolve).find((e) => e.target === "lighthouse")).toMatchObject({ isDone: true, done: TODAY, invalid: null });
 	});
 
 	it("keeps Windows line endings", () => {
@@ -354,7 +354,7 @@ describe("reschedule", () => {
 
 	it("moves the review to the new date", () => {
 		const out = reschedule(FILE, 2, "2027-01-05");
-		expect(dashboardGroups(parseReviewLog(out, allResolve), TODAY).upcoming.map((e) => e.target)).toContain("waymo");
+		expect(dashboardGroups(parseReviewLog(out, allResolve), TODAY).upcoming.map((e) => e.target)).toContain("lighthouse");
 	});
 
 	it("repairs a line with an unreadable due date", () => {
@@ -439,10 +439,10 @@ describe("delete", () => {
 			[
 				HEADER,
 				"",
-				"- [ ] [[waymo]] due:: 2025-05-23",
+				"- [ ] [[lighthouse]] due:: 2025-05-23",
 				"Some free text the user wrote.",
-				"- [x] [[money MOC#^u26z1gy]] due:: 2025-06-02 done:: 2025-06-04",
-				"- [ ] [[url shortener#Lessons learnt]] due:: 2026-12-18",
+				"- [x] [[reading MOC#^a1b2c3d]] due:: 2025-06-02 done:: 2025-06-04",
+				"- [ ] [[website project#Lessons learnt]] due:: 2026-12-18",
 				"",
 			].join("\n"),
 		);
@@ -511,31 +511,31 @@ describe("changes to a line that moved on", () => {
 describe("open reviews for a note", () => {
 	const LOG = [
 		HEADER,
-		"- [ ] [[waymo#Later]] heading due:: 2027-02-01",
+		"- [ ] [[lighthouse#Later]] heading due:: 2027-02-01",
 		"- [ ] [[other]] due:: 2025-01-01",
-		"- [ ] [[waymo]] note due:: 2027-01-10",
-		"- [x] [[waymo]] done already due:: 2024-01-01 done:: 2024-01-02",
-		"- [ ] [[cars/waymo#^abc123|alias]] block due:: 2026-11-30",
-		"- [ ] [[waymo]] no date yet due:: someday",
-		"- [ ] [[waymo]] again due:: 2027-01-10",
+		"- [ ] [[lighthouse]] note due:: 2027-01-10",
+		"- [x] [[lighthouse]] done already due:: 2024-01-01 done:: 2024-01-02",
+		"- [ ] [[travel/lighthouse#^abc123|alias]] block due:: 2026-11-30",
+		"- [ ] [[lighthouse]] no date yet due:: someday",
+		"- [ ] [[lighthouse]] again due:: 2027-01-10",
 	].join("\n");
 	// The resolver maps a link path (no #subpath) to the note it opens.
-	const isWaymo = (linkpath: string) => linkpath === "waymo" || linkpath === "cars/waymo";
+	const isLighthouse = (linkpath: string) => linkpath === "lighthouse" || linkpath === "travel/lighthouse";
 
 	it("includes the note's own, block and heading reviews, oldest due first", () => {
-		const open = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
+		const open = openReviewsForNote(parseReviewLog(LOG, allResolve), isLighthouse);
 		expect(open.map((e) => e.memo)).toEqual(["block", "note", "again", "heading"]);
 	});
 
 	it("leaves out done reviews, invalid lines and other notes' reviews", () => {
-		const open = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
-		expect(open.every((e) => !e.isDone && !e.invalid && e.target.includes("waymo"))).toBe(true);
+		const open = openReviewsForNote(parseReviewLog(LOG, allResolve), isLighthouse);
+		expect(open.every((e) => !e.isDone && !e.invalid && e.target.includes("lighthouse"))).toBe(true);
 	});
 
 	it("passes only the link path to the resolver, without #subpath or alias", () => {
 		const seen: string[] = [];
 		openReviewsForNote(parseReviewLog(LOG, allResolve), (p) => (seen.push(p), false));
-		expect(seen).toContain("cars/waymo");
+		expect(seen).toContain("travel/lighthouse");
 		expect(seen.some((p) => p.includes("#") || p.includes("|"))).toBe(false);
 	});
 
@@ -544,9 +544,9 @@ describe("open reviews for a note", () => {
 	});
 
 	it("the chosen one can be completed without touching the others", () => {
-		const [oldest] = openReviewsForNote(parseReviewLog(LOG, allResolve), isWaymo);
+		const [oldest] = openReviewsForNote(parseReviewLog(LOG, allResolve), isLighthouse);
 		const out = completeReview(LOG, oldest!, TODAY).text;
-		const after = openReviewsForNote(parseReviewLog(out, allResolve), isWaymo);
+		const after = openReviewsForNote(parseReviewLog(out, allResolve), isLighthouse);
 		expect(after.map((e) => e.memo)).toEqual(["note", "again", "heading"]);
 	});
 });
