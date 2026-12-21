@@ -13,7 +13,7 @@ I schedule notes for a second look after a set time: a purchase in 3 months ("wa
 - a live box in the daily note;
 - a notice and a status-bar count.
 
-Ticking a review records when you did it. Snoozing moves it to a new date. The old plugin's reviews can be imported from the settings. It installs through BRAT and works on desktop and mobile.
+Ticking a review records when you did it. Rescheduling moves it to a new date. The old plugin's reviews can be imported from the settings. It installs through BRAT and works on desktop and mobile.
 
 ## User Stories
 
@@ -25,14 +25,14 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
 6. As a note-taker, I want to type a natural-language date ("next friday", "in 3 weeks", "Jan 5"), a short duration (`45d`, `2w`) or an exact date (`2027-06-01`), so that I can type dates the way I think of them.
 7. As a note-taker, I want to see the resolved date while I type, so that I know exactly when the review will happen.
 8. As a note-taker, I want to be told clearly when my input isn't a valid date or duration, so that I don't set a review I didn't mean.
-9. As a note-taker, I want to add an optional "why" when scheduling, so that in 3 months I remember what I wanted to check.
+9. As a note-taker, I want to add an optional memo when scheduling, so that in 3 months I remember what I wanted to check.
 10. As a note-taker, I want the plugin to add a block ID to a block that doesn't have one, so that the block can be linked reliably.
 11. As a note-taker, I want to schedule several reviews of the same note, including several open at once, so that I can revisit something at more than one point in time.
-12. As a note-taker, I want a dashboard listing overdue, due today, upcoming, invalid and completed reviews, so that I see everything in one place.
+12. As a note-taker, I want a dashboard listing overdue, next 7 days, upcoming, invalid and completed reviews, so that I see everything in one place.
 13. As a note-taker, I want the dashboard to open as a normal tab, so that it has enough room. The sidebar is too narrow.
 14. As a note-taker, I want overdue reviews to stay in the dashboard until I deal with them, so that I can't miss a review the way I did with the old plugin.
 15. As a note-taker, I want to tick a review's checkbox in the dashboard to mark it done, so that finishing a review takes one click.
-16. As a note-taker, I want to click a review's due label to snooze it, so that I can postpone a review without pretending I did it.
+16. As a note-taker, I want to click a review's due label to reschedule it, so that I can postpone a review without pretending I did it.
 17. As a note-taker, I want due labels like "Today", "Tomorrow", "3 Days Left" and "5 Days Overdue", so that I see urgency at a glance.
 18. As a note-taker, I want overdue items highlighted in red and invalid ones in orange, so that problems stand out.
 19. As a note-taker, I want each row to show the note's folder, so that I can tell similar note names apart.
@@ -58,6 +58,7 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
 39. As a migrating user, I want the import to leave my old daily-note lines untouched, so that nothing in 600+ daily notes is rewritten.
 40. As a mobile user, I want the plugin to work on my phone through Sync, so that I can review wherever I'm reading.
 41. As a user, I want to install and update the plugin through BRAT, so that I don't copy files around by hand.
+42. As a note-taker, I want to delete a review item I set by mistake or for testing, with a short chance to undo it, so that the dashboard only shows reviews I mean.
 
 ## Implementation Decisions
 
@@ -74,7 +75,7 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
   - [ ] [[url shortener#Lessons learnt]] due:: 2027-01-17
   ```
   - Target kinds: whole note, block (`#^id`), heading (`#Heading`).
-  - Optional free text between the link and `due::` is the "why".
+  - Optional free text between the link and `due::` is the memo.
   - `due::` and `done::` are inline fields with ISO dates.
 - New reviews are added at the end of the file, and every change rewrites only the one line it concerns, which keeps sync merges clean. Sorting is done at display time.
 - Duplicates are allowed, so a target can have any number of reviews, open or done.
@@ -86,17 +87,18 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
 **Review log module (the core)**
 - A pure module with no Obsidian imports. It takes the review file's text plus "today", and a link-resolver function so it can mark unresolved links invalid.
 - Reading:
-  - parses entries, each with its line identity, target, target kind, why, due, done, open/done state, and an invalid reason;
+  - parses entries, each with its line identity, target, target kind, memo, due, done, open/done state, and an invalid reason;
   - preserves every non-review line exactly.
 - Queries:
-  - **dashboard groups:** overdue (due < today), due today, upcoming (due > today), invalid, completed. Open items sort by due date ascending, completed by done date descending.
+  - **dashboard groups:** overdue (due < today), next 7 days (today ≤ due ≤ today + 6), upcoming (due ≥ today + 7), invalid, completed. Open items sort by due date ascending, completed by done date descending.
   - **items for a date:** the open and done items whose due date equals that date. Overdue items are **not** carried forward; the dashboard handles overdue.
   - **open reviews for a note:** includes the note's block and heading targets, with the oldest due first.
   - due and overdue counts.
 - Changes, each returning the new file text:
   - add (append at end, creating the header if the file is empty);
   - complete (`[x]` plus `done::` today);
-  - snooze (rewrite `due::` only; works on invalid lines too, which gives them a valid date).
+  - delete a review item: remove its line, leaving every other line byte-for-byte, and return the deleted line with its position; undo puts that exact line back at the same position, or at the end if the file no longer reaches that far;
+  - edit a review item: reschedule (rewrite `due::` only; works on invalid lines too, which gives them a valid date) and/or replace the memo (only the text between the link and the fields; empty text removes it), in one change. Memo text is kept to one line, and `due::`/`done::` inside it are softened to one colon so they can't read as fields.
 - Date input parsing, tried in this order:
   1. short duration `<n>d|w|m|y`, counted from today; month arithmetic clamps to the month's end;
   2. an exact `YYYY-MM-DD` date;
@@ -123,13 +125,17 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
   - **Review this note…**, **Review this block…** (the line under the cursor) and **Review this heading…** (the nearest heading above the cursor);
   - **Mark reviewed**, with a picker when there are several open reviews and the oldest preselected;
   - **Open review dashboard**.
-  - No right-click menu entries; the user browses with Notebook Navigator.
+  - No file-menu (right-click on a file) entries; the user browses with Notebook Navigator. Right-clicking a review row opens its edit window (see Dashboard).
 - "Review this block…" adds a random block ID (`^xxxxxxx`) to the line if it has none.
-- The date-picker window offers quick picks (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`), a text field with a live preview of the resolved date, and an optional "why" field.
+- The date-picker window offers quick picks (`1d`, `1w`, `1m`, `3m`, `6m`, `1y`), a text field with a live preview of the resolved date, and an optional memo field. A quick pick fills the text field and doesn't save; **Set** (or Enter) saves.
 - Dashboard: a custom view opened as a main-area tab, styled after TickTick's list.
   - Sections have a chevron, a title and a count; they collapse, and empty ones are hidden.
-  - Rows: a rounded checkbox (tick = complete), the title link, the folder name in grey, and a due label. The label is blue normally, red when overdue and orange when invalid; clicking it snoozes.
+  - Rows: a rounded checkbox (tick = complete, the same grey for every section), the title link, the folder name in grey and a relative due label. The label is blue normally, red when overdue and orange when invalid; clicking it reschedules.
   - Completed rows show a ticked box, a greyed title and "N Days Ago · k×".
+  - Clicking a title opens its target in the dashboard's own tab, like a browser link, so Back returns to the dashboard; Cmd/Ctrl-click opens it in a new tab.
+  - Right-clicking an open or invalid row (long-press on Android) opens the same window as **Review this note…**, starting from the item's due date (empty if it has none) and memo; **Set** saves both in one write. The item's own due date is accepted even when it's past, so an overdue item's memo can change alone. Right-clicking a completed row, including a ticked one that is invalid, opens a memo-only window headed "Reviewed Mon, Dec 15, 2026". iOS has no long-press, so there the due label is the way to reschedule.
+  - Both edit windows have a red bin + **Delete** button on the far left of the footer, away from Set/Save; it never shows when creating a review item. One click deletes and closes the window, then a notice "Deleted “X”" offers **Undo** for 8 seconds. There's no confirmation step, because undo covers a slip.
+  - In these windows each field selects its whole value the first time it gets focus, so typing replaces it. The date preview reads "Fri, Dec 20, 2026 (2 Days Left)".
 - The ```` ```review``` ```` code block for the daily-note template:
   - takes the note's date from its filename, using the core Daily Notes format, with an override setting;
   - lists that date's items using the same rows;
@@ -146,7 +152,7 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
 - **One seam: the review log module.** Tests feed it file text, "today" and a stub link resolver, then check only its external behaviour: query results and the resulting file text. They never check internal helpers or data structures, so the internals can be refactored freely.
 - A good test reads like a behaviour: given this file and this date, this item is overdue; after completing line 0, the file is exactly this text.
 - Behaviours to cover:
-  1. An open line yields its target, kind, due date and "why"; a done line yields both dates.
+  1. An open line yields its target, kind, due date and memo; a done line yields both dates.
   2. A hand-ticked line without `done::` counts as done on its due date.
   3. A missing or bad due date, or an unresolved link, makes a line invalid with a reason.
   4. Non-review lines (header, blank lines, free text) are ignored and preserved byte-for-byte by every change.
@@ -156,7 +162,9 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
   8. Due and overdue counts.
   9. Add appends at the end, creates the header in an empty file, and allows duplicates.
   10. Complete sets `[x]` and `done::` to today, changing only that line.
-  11. Snooze changes only `due::`, keeping the "why" and the link; snoozing an invalid line repairs it.
+  11. Rescheduling changes only `due::`, keeping the memo and the link; rescheduling an invalid line repairs it.
+  11a. Deleting a review item removes only its line; it refuses with the file unchanged when the line no longer holds that item; undo restores the file exactly, or adds the line at the end when the file has shrunk below its position.
+  11b. Editing a review item changes the date and the memo in one change; the memo edit changes only the text between the link and the fields; empty text removes it, and line breaks collapse to spaces.
   12. Date input: `1d`, `2w`, `3m`, `1y` with month-end clamping; ISO accepted; natural language relative to a fixed today, covering every reference phrase listed under Implementation Decisions (including "Jan 5" resolving to the next future Jan 5, "end of February", "mid March" and "next week"); `0d`, `soon`, impossible dates and past dates rejected.
   13. Import converts open and ticked old lines (including block links) into reviews due on their daily note's date.
   14. Import reports already-imported vs new, and a second run adds nothing.
@@ -177,7 +185,7 @@ Ticking a review records when you did it. Snoozing moves it to a new date. The o
 
 ## Further Notes
 
-- **Open:** a grey preview line under each row (the "why" text, or a block's text) is wanted for the "why" text. Whether to also show block content is decided after the user sees it in the dashboard.
+- **Open:** a grey preview line under each row (the memo, or a block's text) is wanted for the memo. Whether to also show block content is decided after the user sees it in the dashboard.
 - **Known limitation:** renaming a *heading* can break a heading-target link, which Obsidian doesn't reliably update. That review then shows as Invalid. Block IDs are stable.
 - **Migration facts** from the user's vault:
   - 55 old reviews: 22 open, 33 done, 20 of them block targets, 0 heading targets;

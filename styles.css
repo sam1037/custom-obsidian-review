@@ -19,7 +19,33 @@
 .review-later-footer {
 	display: flex;
 	justify-content: flex-end;
+	gap: var(--size-4-2);
 	margin-top: var(--size-4-3);
+}
+
+/* Far left, away from Set/Save, and quieter than Set: red text, no fill. */
+.review-later-footer .review-later-delete {
+	margin-right: auto;
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	background: none;
+	box-shadow: none;
+	color: var(--text-error);
+	padding-inline: var(--size-4-2);
+}
+
+.review-later-footer .review-later-delete:hover {
+	background-color: rgba(var(--color-red-rgb), 0.1);
+}
+
+.review-later-delete-icon {
+	display: flex;
+}
+
+.review-later-delete-icon svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
 }
 
 /* ---- Dashboard / rows (TickTick-style list) ---- */
@@ -107,9 +133,6 @@
 .review-later-check:hover {
 	border-color: var(--interactive-accent);
 }
-.review-later-row.is-overdue .review-later-check {
-	border-color: var(--color-orange);
-}
 .review-later-check.is-checked {
 	background: var(--text-faint);
 	border-color: var(--text-faint);
@@ -140,6 +163,13 @@
 }
 .review-later-row.is-completed .review-later-title {
 	color: var(--text-faint);
+}
+.review-later-memo {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .review-later-meta {
@@ -199,4 +229,33 @@ button.review-later-due:hover {
 }
 .review-later-status {
 	cursor: pointer;
+}
+
+/* "Deleted “X”   Undo" on one row, with Undo as a plain accent-coloured action. */
+.review-later-undo-notice {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-4);
+	/* Clear the notice's own "…" menu in its top-right corner. */
+	padding-right: var(--size-4-6);
+}
+
+/* A long name wraps; Undo stays on the right. */
+.review-later-undo-message {
+	min-width: 0;
+}
+
+.review-later-undo-notice .review-later-undo {
+	flex-shrink: 0;
+	background: none;
+	box-shadow: none;
+	padding: 0;
+	height: auto;
+	color: var(--text-accent);
+	font-weight: var(--font-semibold);
+	cursor: pointer;
+}
+
+.review-later-undo-notice .review-later-undo:hover {
+	text-decoration: underline;
 }
