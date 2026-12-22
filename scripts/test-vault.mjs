@@ -1,7 +1,7 @@
 // Create the test vault, or reset it to its sample notes.
 //
 //   npm run test-vault
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { MARKER, fail, isTestVault, statAt, testVaultPath } from './vault-path.mjs';
 
@@ -14,10 +14,12 @@ function day(offset) {
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** Every file in a fresh test vault, by path. */
+const { id: pluginId } = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+
+/** Every file in a fresh test vault, by path. The review log's name and header match the plugin's defaults (HEADER in src/core/reviewlog.ts). */
 function sampleFiles() {
 	return {
-		'.obsidian/community-plugins.json': '["review-later"]\n',
+		'.obsidian/community-plugins.json': `${JSON.stringify([pluginId])}\n`,
 		'.obsidian/daily-notes.json': '{ "folder": "Daily", "format": "YYYY-MM-DD" }\n',
 
 		'New laptop.md': `# New laptop
@@ -90,7 +92,10 @@ if (exists && !isTestVault(vault)) {
 	fail(`Not touching ${vault}: this command didn't create it.
 Move it away, or set REVIEW_LATER_TEST_VAULT to another path.`);
 }
-for (let dir = dirname(vault); dir !== dirname(dir); dir = dirname(dir)) {
+// Check the real location: a folder in the path may be a symlink into another vault.
+let parent = dirname(vault);
+while (!existsSync(parent)) parent = dirname(parent);
+for (let dir = realpathSync(parent); dir !== dirname(dir); dir = dirname(dir)) {
 	if (existsSync(join(dir, '.obsidian'))) {
 		fail(`Not creating a test vault inside another vault: ${dir}
 Set REVIEW_LATER_TEST_VAULT to a path outside it.`);
