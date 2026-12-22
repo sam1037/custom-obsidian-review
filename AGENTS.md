@@ -8,7 +8,14 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - `npm run dev`: rebuild on every change.
 - `npm test`: Vitest tests of the review log module. Add Vitest and this script if they aren't set up yet.
 - `npx eslint src`: lint with `eslint-plugin-obsidianmd`. Its API-version checks follow `minAppVersion` in `manifest.json`.
-- `npm run install-vault [-- <vault path>]`: build, copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/review-later/`, and reload the plugin through the Obsidian CLI. The vault defaults to `$OBSIDIAN_VAULT`, then the user's own vault.
+- `npm run test-vault`: create the test vault, or reset it to its sample notes. Everything else in it is deleted. It's `$REVIEW_LATER_TEST_VAULT`, or `review-later-test-vault` in the Documents folder.
+- `npm run install-vault [-- <vault path>]`: build, copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/review-later/`, and reload the plugin through the Obsidian CLI. The vault defaults to the test vault; any other vault has to be named.
+
+## Trying changes in Obsidian
+
+**Use only the test vault, unless the user asks for another one.** Run `npm run test-vault`, then `npm run install-vault`. Sample dates are relative to the day of the reset, so reset again if they've gone stale.
+
+One-time setup, done by the user: in Obsidian, choose **Open folder as vault**, pick the test vault, and trust its author to allow community plugins.
 
 ## Layout
 
@@ -17,6 +24,8 @@ Obsidian plugin (TypeScript → `main.js` via esbuild). It schedules notes, bloc
 - `src/core/`: the pure review log module (`reviewlog.ts`, `dateInput.ts`) and its Vitest tests. ESLint forbids Obsidian imports here.
 - `src/data/`: `store.ts`, which reads and writes the review log file through the vault.
 - `src/obsidian/`: the plugin entry (`main.ts`), views, windows, commands and settings.
+
+`scripts/` holds the test vault and install commands. They're plain Node, so they also run on Windows.
 
 ## Design decisions (don't undo these without asking)
 
