@@ -18,6 +18,9 @@ main.js
 # obsidian
 data.json
 
+# Local settings (see .env.example)
+.env
+
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
 

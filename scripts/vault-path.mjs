@@ -1,14 +1,17 @@
 // Where the test vault is, and how the scripts recognise it.
-import { lstatSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Written into the vault when it's created. A folder without it is never reset, or installed to by default. */
 export const MARKER = '.review-later-test-vault';
 
-/** The test vault's path: $REVIEW_LATER_TEST_VAULT, or a folder in Documents. */
+/** The test vault's path: REVIEW_LATER_TEST_VAULT from the environment or the project's .env, or a folder in Documents. */
 export function testVaultPath() {
-	const path = process.env.REVIEW_LATER_TEST_VAULT || join(homedir(), 'Documents', 'review-later-test-vault');
+	const envFile = fileURLToPath(new URL('../.env', import.meta.url));
+	if (existsSync(envFile)) process.loadEnvFile(envFile); // doesn't override variables that are already set
+	const path = process.env.REVIEW_LATER_TEST_VAULT || join(homedir(), 'Documents', 'obsidian-test-vault');
 	if (!isAbsolute(path)) fail(`REVIEW_LATER_TEST_VAULT must be an absolute path: ${path}`);
 	return normalize(path);
 }
